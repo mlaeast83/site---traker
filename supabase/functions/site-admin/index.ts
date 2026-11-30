@@ -1,0 +1,120 @@
+// site-admin: account management for the Site Tracker app.
+// Creates accounts / resets passwords on behalf of managers who hold
+// the "members.manage" permission (or super admins). Uses the service role
+// key that Supabase injects into Edge Functions — never exposed to clients.
+import { createClient } from "jsr:@supabase/supabase-js@2";
+
+const cors = {
+  "Access-Control-Allow-Origin": "*",
+  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
+  "Access-Control-Allow-Methods": "POST, OPTIONS",
+};
+const json = (body: unknown, status = 200) =>
+  new Response(JSON.stringify(body), { status, headers: { ...cors, "Content-Type": "application/json" } });
+
+Deno.serve(async (req) => {
+  if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
+  try {
+    const url = Deno.env.get("SUPABASE_URL")!;
+    const admin = createClient(url, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, {
+      auth: { persistSession: false },
+    });
+    const db = admin.schema("site");
+
+    const jwt = (req.headers.get("Authorization") || "").replace("Bearer ", "");
+    const { data: who, error: whoErr } = await admin.auth.getUser(jwt);
+    if (whoErr || !who?.user) return json({ error: "يجب تسجيل الدخول" }, 401);
+    const callerId = who.user.id;
+
+    const { data: me } = await db.from("profiles").select("is_super, active").eq("id", callerId).maybeSingle();
+    const isSuper = !!(me?.is_super && me?.active);
+
+    const canManage = async (projectId?: string | null) => {
+      if (isSuper) return true;
+      if (!projectId) return false;
+      const { data: m } = await db.from("project_members").select("role").eq("project_id", projectId).eq("user_id", callerId).maybeSingle();
+      if (!m) return false;
+      const { data: rp } = await db.from("role_permissions").select("perm").eq("role", m.role).eq("perm", "members.manage").maybeSingle();
+      return !!rp;
+    };
+
+    const body = await req.json();
+    const action = body.action as string;
+
+    if (action === "create_user") {
+      const { email, password, full_name, phone, whatsapp, job_title, project_id, role, trades, daily_report_required } = body;
+      if (!(await canManage(project_id))) return json({ error: "ليست لديك صلاحية إدارة الفريق" }, 403);
+      if (!email || !full_name) return json({ error: "البريد والاسم مطلوبان" }, 400);
+      if (role === "admin" && !isSuper) return json({ error: "منح صلاحية المدير العام مقصور على أصحاب الصلاحيات المطلقة" }, 403);
+
+      let userId: string | null = null;
+      const created = await admin.auth.admin.createUser({
+        email: String(email).trim().toLowerCase(),
+        password: password || undefined,
+        email_confirm: true,
+        user_metadata: { full_name },
+      });
+      if (created.error) {
+        // existing account (e.g. already a Maamar user): find and link it
+        let page = 1;
+        while (!userId && page < 20) {
+          const { data } = await admin.auth.admin.listUsers({ page, perPage: 200 });
+          const hit = data?.users?.find((u) => u.email?.toLowerCase() === String(email).trim().toLowerCase());
+          if (hit) userId = hit.id;
+          if (!data || data.users.length < 200) break;
+          page++;
+        }
+        if (!userId) return json({ error: created.error.message }, 400);
+      } else {
+        userId = created.data.user!.id;
+      }
+
+      const { error: pErr } = await db.from("profiles").upsert(
+        { id: userId, full_name, phone: phone || null, whatsapp: whatsapp || phone || null, job_title: job_title || null },
+        { onConflict: "id" },
+      );
+      if (pErr) return json({ error: pErr.message }, 400);
+
+      if (project_id && role) {
+        const { error: mErr } = await db.from("project_members").upsert(
+          { project_id, user_id: userId, role, trades: trades || [], daily_report_required: !!daily_report_required },
+          { onConflict: "project_id,user_id" },
+        );
+        if (mErr) return json({ error: mErr.message }, 400);
+      }
+      await db.from("audit_log").insert({ project_id, actor: callerId, action: "create_user", entity: "user", entity_id: userId, details: { email, role } });
+      return json({ ok: true, user_id: userId, existed: !!created.error });
+    }
+
+    if (action === "reset_password") {
+      const { user_id, password, project_id } = body;
+      if (!password || String(password).length < 8) return json({ error: "كلمة المرور 8 أحرف على الأقل" }, 400);
+      if (!(await canManage(project_id))) return json({ error: "ليست لديك صلاحية" }, 403);
+      if (!isSuper) {
+        const { data: tm } = await db.from("project_members").select("user_id").eq("project_id", project_id).eq("user_id", user_id).maybeSingle();
+        if (!tm) return json({ error: "المستخدم ليس عضواً في هذا المشروع" }, 403);
+        const { data: tp } = await db.from("profiles").select("is_super").eq("id", user_id).maybeSingle();
+        if (tp?.is_super) return json({ error: "لا يمكن تغيير كلمة مرور صاحب صلاحيات مطلقة" }, 403);
+      }
+      const { error } = await admin.auth.admin.updateUserById(user_id, { password });
+      if (error) return json({ error: error.message }, 400);
+      await db.from("audit_log").insert({ project_id, actor: callerId, action: "reset_password", entity: "user", entity_id: user_id });
+      return json({ ok: true });
+    }
+
+    if (action === "set_status") {
+      if (!isSuper) return json({ error: "مقصور على أصحاب الصلاحيات المطلقة" }, 403);
+      const { user_id, active, is_super } = body;
+      const patch: Record<string, boolean> = {};
+      if (typeof active === "boolean") patch.active = active;
+      if (typeof is_super === "boolean") patch.is_super = is_super;
+      const { error } = await db.from("profiles").update(patch).eq("id", user_id);
+      if (error) return json({ error: error.message }, 400);
+      return json({ ok: true });
+    }
+
+    return json({ error: "إجراء غير معروف" }, 400);
+  } catch (e) {
+    return json({ error: String((e as Error)?.message || e) }, 500);
+  }
+});
