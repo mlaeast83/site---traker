@@ -19,7 +19,10 @@ export function Login() {
       } else {
         const { data, error } = await sb.auth.signUp({ email: email.trim(), password: pw, options: { emailRedirectTo: location.origin + location.pathname } })
         if (error) throw error
-        if (!data.session) setMsg('تم إنشاء الحساب. افتح بريدك الإلكتروني لتأكيده ثم سجّل الدخول.')
+        // Supabase answers a repeated sign-up with a user that has no identities and sends no email
+        if (data.user && Array.isArray(data.user.identities) && data.user.identities.length === 0) {
+          setMode('in'); setMsg('هذا البريد مسجّل ومؤكَّد مسبقاً — أدخل كلمة المرور واضغط «دخول».')
+        } else if (!data.session) setMsg('تم إنشاء الحساب. افتح بريدك الإلكتروني لتأكيده ثم سجّل الدخول.')
       }
     } catch (err) { setMsg(translateError(err)) } finally { setBusy(false) }
   }
