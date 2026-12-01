@@ -17,7 +17,7 @@ export function Login() {
         const { error } = await sb.auth.signInWithPassword({ email: email.trim(), password: pw })
         if (error) throw error
       } else {
-        const { data, error } = await sb.auth.signUp({ email: email.trim(), password: pw })
+        const { data, error } = await sb.auth.signUp({ email: email.trim(), password: pw, options: { emailRedirectTo: location.origin + location.pathname } })
         if (error) throw error
         if (!data.session) setMsg('تم إنشاء الحساب. افتح بريدك الإلكتروني لتأكيده ثم سجّل الدخول.')
       }

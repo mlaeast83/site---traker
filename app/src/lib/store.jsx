@@ -41,7 +41,11 @@ export function AppProvider({ children }) {
   }
 
   useEffect(() => {
-    sb.auth.getSession().then(({ data }) => setSession(data.session))
+    sb.auth.getSession().then(({ data }) => {
+      setSession(data.session)
+      // returning from an email confirmation link: drop the auth tokens from the address bar
+      if (/access_token|error_description|type=signup/.test(location.hash)) history.replaceState(null, '', location.pathname + '#/')
+    })
     const { data: sub } = sb.auth.onAuthStateChange((_e, s) => setSession(s))
     return () => sub.subscription.unsubscribe()
   }, [])
