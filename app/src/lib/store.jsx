@@ -10,6 +10,7 @@ export function useRoute() {
   const [hash, setHash] = useState(location.hash || '#/')
   useEffect(() => {
     const on = () => setHash(location.hash || '#/')
+    on() // catch any change that happened before this listener was attached
     addEventListener('hashchange', on)
     return () => removeEventListener('hashchange', on)
   }, [])

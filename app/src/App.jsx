@@ -44,14 +44,15 @@ function Shell() {
   const [menu, setMenu] = useState(false)
   useEffect(() => setMenu(false), [parts.join('/')])
 
-  if (parts[0] === 'p' && parts[1]) {
+  // with a single project, the home address opens that project directly (no redirect needed)
+  const pid = parts[0] === 'p' && parts[1] ? parts[1] : (!parts.length && projects.length === 1 ? projects[0].id : null)
+  if (pid) {
     return (
-      <ProjectProvider pid={parts[1]} key={parts[1]}>
+      <ProjectProvider pid={pid} key={pid}>
         <Frame page={parts[2] || 'home'} menu={menu} setMenu={setMenu} />
       </ProjectProvider>
     )
   }
-  if (!parts.length && projects.length === 1) { go(`#/p/${projects[0].id}`); return null }
   return <Frame page={parts[0] || 'portfolio'} menu={menu} setMenu={setMenu} global />
 }
 
