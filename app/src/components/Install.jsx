@@ -1,0 +1,76 @@
+import { useEffect, useState } from 'react'
+import { Icon, Modal } from './ui'
+import { toast } from '../lib/store'
+
+export const APP_LINK = 'https://mlaeast83.github.io/site---traker/'
+const isStandalone = () => matchMedia('(display-mode: standalone)').matches || navigator.standalone === true
+const isIOS = () => /iphone|ipad|ipod/i.test(navigator.userAgent)
+
+/** Button in the top bar: installs the app (Chrome/Edge/Android) or shows how to (iPhone, other browsers). */
+export function InstallButton() {
+  const [, force] = useState(0)
+  const [help, setHelp] = useState(false)
+  useEffect(() => { const f = () => force((x) => x + 1); addEventListener('installable', f); return () => removeEventListener('installable', f) }, [])
+  if (isStandalone()) return null
+  const install = async () => {
+    const p = window.__installPrompt
+    if (!p) { setHelp(true); return }
+    p.prompt()
+    const r = await p.userChoice.catch(() => null)
+    if (r?.outcome === 'accepted') toast('تم تثبيت التطبيق — ستجده على شاشتك الرئيسية')
+    window.__installPrompt = null
+  }
+  return (
+    <>
+      <button className="btn sm install-btn" onClick={install}><Icon n="dl" s={16} />تثبيت التطبيق</button>
+      {help && <InstallHelp onClose={() => setHelp(false)} />}
+    </>
+  )
+}
+
+export function InstallHelp({ onClose }) {
+  return (
+    <Modal title="تثبيت التطبيق على جهازك" onClose={onClose}>
+      <div className="install-help">
+        {isIOS() ? (
+          <ol>
+            <li>افتح الرابط في متصفح <b>Safari</b>.</li>
+            <li>اضغط زر <b>المشاركة</b> (المربع والسهم للأعلى) أسفل الشاشة.</li>
+            <li>اختر <b>إضافة إلى الشاشة الرئيسية</b> ثم <b>إضافة</b>.</li>
+          </ol>
+        ) : (
+          <ol>
+            <li>افتح الرابط في متصفح <b>Chrome</b> أو <b>Edge</b> (على الهاتف أو الكمبيوتر).</li>
+            <li><b>على الهاتف:</b> اضغط القائمة ⋮ أعلى الشاشة ثم <b>تثبيت التطبيق</b> أو <b>إضافة إلى الشاشة الرئيسية</b>.</li>
+            <li><b>على الكمبيوتر:</b> اضغط أيقونة التثبيت في يمين شريط العنوان، أو القائمة ⋮ ← <b>تثبيت متابعة التنفيذ</b>.</li>
+          </ol>
+        )}
+        <p className="small muted">بعد التثبيت يفتح كتطبيق مستقل بأيقونته، دون شريط المتصفح، ويعمل حتى مع ضعف الشبكة في الموقع.</p>
+        <ShareRow />
+      </div>
+    </Modal>
+  )
+}
+
+export function inviteText({ name, email, password, role } = {}) {
+  return [
+    name ? `مرحباً ${name}،` : 'مرحباً،',
+    'تمت إضافتك إلى تطبيق «متابعة التنفيذ» — شغف للإعمار' + (role ? ` بدور: ${role}` : '') + '.',
+    `الرابط: ${APP_LINK}`,
+    email ? `البريد (اسم الدخول): ${email}` : null,
+    password ? `كلمة المرور المؤقتة: ${password}` : null,
+    'افتح الرابط من Chrome (أندرويد) أو Safari (آيفون) ثم اختر «تثبيت التطبيق / إضافة إلى الشاشة الرئيسية» ليصبح تطبيقاً على هاتفك.',
+  ].filter(Boolean).join('\n')
+}
+
+export function ShareRow({ text = inviteText(), phone }) {
+  const wa = `https://wa.me/${(phone || '').replace(/\D/g, '')}?text=${encodeURIComponent(text)}`
+  const copy = async () => { try { await navigator.clipboard.writeText(text); toast('نُسخت الرسالة') } catch { toast('تعذّر النسخ — انسخ النص يدوياً', 'warn') } }
+  return (
+    <div className="share-row">
+      <a className="btn primary" href={wa} target="_blank" rel="noreferrer"><Icon n="link" s={16} />إرسال عبر واتساب</a>
+      <button type="button" className="btn" onClick={copy}><Icon n="report" s={16} />نسخ الرسالة</button>
+      {navigator.share && <button type="button" className="btn ghost" onClick={() => navigator.share({ title: 'متابعة التنفيذ', text }).catch(() => {})}>مشاركة…</button>}
+    </div>
+  )
+}

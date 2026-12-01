@@ -13,6 +13,7 @@ import { Revisions } from './pages/Revisions'
 import { Team } from './pages/Team'
 import { Notifications } from './pages/Notifications'
 import { MyWork } from './pages/MyWork'
+import { InstallButton } from './components/Install'
 
 export default function App() {
   return <AppProvider><Gate /></AppProvider>
@@ -116,6 +117,7 @@ function Frame({ page, menu, setMenu, global }) {
             {!global && prj.project ? <><b>{prj.project.name}</b><small>{prj.project.code}</small></> : <b>شغف للإعمار — متابعة التنفيذ</b>}
           </div>
           <div className="top-a">
+            <InstallButton />
             {(!online || pending > 0) && <span className={'net ' + (online ? 'sync' : 'off')}><Icon n="wifi" s={16} />{online ? `${pending} بانتظار المزامنة` : 'دون اتصال'}</span>}
             <a className="icon-btn bell" href={global || !prj.pid ? '#/notifications' : `#/p/${prj.pid}/notifications`} aria-label="الإشعارات">
               <Icon n="bell" />{unread > 0 && <em>{unread > 99 ? '99+' : unread}</em>}

@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { useProject, useApp, toast } from '../lib/store'
 import { sb, must, translateError, callAdmin } from '../lib/supabase'
 import { Icon, Badge, Tabs, Modal, Field, Avatar, Empty } from '../components/ui'
+import { ShareRow, inviteText } from '../components/Install'
 
 export function Team() {
   const { can } = useProject()
@@ -27,11 +28,15 @@ function Members() {
   const { ref, user, isSuper } = useApp()
   const [adding, setAdding] = useState(false)
   const [edit, setEdit] = useState(null)
+  const [invite, setInvite] = useState(null)
   const manage = can('members.manage')
   const sorted = [...members].sort((a, b) => (ref.roles.find((r) => r.code === b.role)?.rank || 0) - (ref.roles.find((r) => r.code === a.role)?.rank || 0))
   return (
     <>
-      {manage && <div className="row-a end"><button className="btn primary" onClick={() => setAdding(true)}><Icon n="plus" />إضافة عضو</button></div>}
+      <div className="row-a end">
+        <button className="btn" onClick={() => setInvite({})}><Icon n="link" />مشاركة رابط التطبيق</button>
+        {manage && <button className="btn primary" onClick={() => setAdding(true)}><Icon n="plus" />إضافة عضو</button>}
+      </div>
       <div className="members">
         {sorted.map((m) => (
           <article key={m.user_id} className="member">
@@ -42,11 +47,21 @@ function Members() {
               <div className="pills sm">{m.trades?.length ? m.trades.map((t) => <span key={t} style={{ '--c': trade(t)?.color }}>{trade(t)?.name}</span>) : <span>كل التخصصات</span>}{m.daily_report_required && <span className="warn">يلزمه تقرير يومي</span>}</div>
               {m.profile.phone && <small dir="ltr" className="phone"><a href={`tel:${m.profile.phone}`}>{m.profile.phone}</a> · <a href={`https://wa.me/${m.profile.phone.replace(/\D/g, '')}`} target="_blank" rel="noreferrer">واتساب</a></small>}
             </div>
-            {manage && m.user_id !== user.id && <button className="icon-btn" onClick={() => setEdit(m)} aria-label="تعديل"><Icon n="edit" /></button>}
+            <div className="mb-act">
+              <button className="icon-btn" onClick={() => setInvite({ name: m.profile.full_name, phone: m.profile.whatsapp || m.profile.phone, role: ref.roles.find((r) => r.code === m.role)?.name })} aria-label="إرسال الرابط" title="إرسال رابط التطبيق"><Icon n="link" /></button>
+              {manage && m.user_id !== user.id && <button className="icon-btn" onClick={() => setEdit(m)} aria-label="تعديل"><Icon n="edit" /></button>}
+            </div>
           </article>
         ))}
       </div>
-      {adding && <MemberForm onClose={() => setAdding(false)} onDone={() => { setAdding(false); reload() }} pid={pid} isSuper={isSuper} />}
+      {adding && <MemberForm onClose={() => setAdding(false)} onDone={(inv) => { setAdding(false); reload(); if (inv) setInvite(inv) }} pid={pid} isSuper={isSuper} />}
+      {invite && (
+        <Modal title={invite.email ? 'أُنشئ الحساب — أرسل الدعوة الآن' : 'إرسال رابط التطبيق'} onClose={() => setInvite(null)}>
+          <p className="small muted">{invite.email ? 'كلمة المرور المؤقتة لا تُعرض مرة أخرى بعد إغلاق هذه النافذة — أرسلها الآن.' : 'يفتح واتساب برسالة جاهزة فيها الرابط وطريقة تثبيت التطبيق على الهاتف.'}</p>
+          <pre className="invite-text">{inviteText(invite)}</pre>
+          <ShareRow text={inviteText(invite)} phone={invite.phone} />
+        </Modal>
+      )}
       {edit && <MemberForm m={edit} onClose={() => setEdit(null)} onDone={() => { setEdit(null); reload() }} pid={pid} isSuper={isSuper} />}
     </>
   )
@@ -71,6 +86,8 @@ function MemberForm({ m, onClose, onDone, pid, isSuper }) {
       } else {
         const out = await callAdmin({ action: 'create_user', project_id: pid, ...f })
         toast(out.existed ? 'الحساب موجود مسبقاً وأُضيف للمشروع' : 'أُنشئ الحساب وأُضيف للمشروع')
+        onDone({ name: f.full_name, email: f.email.trim().toLowerCase(), password: out.existed ? null : f.password, phone: f.phone, role: roleObj?.name })
+        return
       }
       onDone()
     } catch (e) { toast(translateError(e), 'bad') } finally { setBusy(false) }

@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { sb, must, translateError } from '../lib/supabase'
 import { useApp, toast } from '../lib/store'
 import { Icon } from '../components/ui'
+import { InstallButton } from '../components/Install'
 
 export function Login() {
   const [mode, setMode] = useState('in')
@@ -56,6 +57,7 @@ export function Login() {
         <button type="button" className="link" onClick={() => { setMode(mode === 'in' ? 'up' : 'in'); setMsg('') }}>
           {mode === 'in' ? 'أول استخدام للنظام؟ إنشاء حساب المدير' : 'لدي حساب — تسجيل الدخول'}
         </button>
+        <div className="row-a"><InstallButton /></div>
         <p className="small muted">حسابات المهندسين والمشرفين تُنشأ من إدارة المشروع. نسيت كلمة المرور؟ اطلب من مدير المشروع إعادة تعيينها.</p>
       </form>
     </div>
