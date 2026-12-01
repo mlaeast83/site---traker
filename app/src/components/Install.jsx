@@ -63,12 +63,20 @@ export function inviteText({ name, email, password, role } = {}) {
   ].filter(Boolean).join('\n')
 }
 
+const isMobile = () => /android|iphone|ipad|ipod|mobile/i.test(navigator.userAgent)
+
 export function ShareRow({ text = inviteText(), phone }) {
-  const wa = `https://wa.me/${(phone || '').replace(/\D/g, '')}?text=${encodeURIComponent(text)}`
+  const num = (phone || '').replace(/\D/g, '')
+  const q = `${num ? `phone=${num}&` : ''}text=${encodeURIComponent(text)}`
+  // phones: wa.me opens the WhatsApp app. Computers: open the installed WhatsApp desktop app directly
+  // (whatsapp://), because the wa.me page often fails to detect it and claims WhatsApp is not installed.
+  const appLink = isMobile() ? `https://wa.me/${num}?text=${encodeURIComponent(text)}` : `whatsapp://send?${q}`
+  const webLink = `https://web.whatsapp.com/send?${q}`
   const copy = async () => { try { await navigator.clipboard.writeText(text); toast('نُسخت الرسالة') } catch { toast('تعذّر النسخ — انسخ النص يدوياً', 'warn') } }
   return (
     <div className="share-row">
-      <a className="btn primary" href={wa} target="_blank" rel="noreferrer"><Icon n="link" s={16} />إرسال عبر واتساب</a>
+      <a className="btn primary" href={appLink} target={isMobile() ? '_blank' : undefined} rel="noreferrer"><Icon n="link" s={16} />إرسال عبر واتساب</a>
+      {!isMobile() && <a className="btn" href={webLink} target="_blank" rel="noreferrer">واتساب ويب</a>}
       <button type="button" className="btn" onClick={copy}><Icon n="report" s={16} />نسخ الرسالة</button>
       {navigator.share && <button type="button" className="btn ghost" onClick={() => navigator.share({ title: 'متابعة التنفيذ', text }).catch(() => {})}>مشاركة…</button>}
     </div>

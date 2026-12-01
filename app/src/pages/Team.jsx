@@ -45,7 +45,7 @@ function Members() {
               <b>{m.profile.full_name}{m.profile.is_super && <Badge tone="brand">صلاحيات مطلقة</Badge>}{m.profile.active === false && <Badge tone="bad">موقوف</Badge>}</b>
               <small>{ref.roles.find((r) => r.code === m.role)?.name}{m.profile.job_title ? ` · ${m.profile.job_title}` : ''}</small>
               <div className="pills sm">{m.trades?.length ? m.trades.map((t) => <span key={t} style={{ '--c': trade(t)?.color }}>{trade(t)?.name}</span>) : <span>كل التخصصات</span>}{m.daily_report_required && <span className="warn">يلزمه تقرير يومي</span>}</div>
-              {m.profile.phone && <small dir="ltr" className="phone"><a href={`tel:${m.profile.phone}`}>{m.profile.phone}</a> · <a href={`https://wa.me/${m.profile.phone.replace(/\D/g, '')}`} target="_blank" rel="noreferrer">واتساب</a></small>}
+              {m.profile.phone && <small dir="ltr" className="phone"><a href={`tel:${m.profile.phone}`}>{m.profile.phone}</a> · <a href={/android|iphone|ipad|mobile/i.test(navigator.userAgent) ? `https://wa.me/${m.profile.phone.replace(/\D/g, '')}` : `whatsapp://send?phone=${m.profile.phone.replace(/\D/g, '')}`} rel="noreferrer">واتساب</a></small>}
             </div>
             <div className="mb-act">
               <button className="icon-btn" onClick={() => setInvite({ name: m.profile.full_name, phone: m.profile.whatsapp || m.profile.phone, role: ref.roles.find((r) => r.code === m.role)?.name })} aria-label="إرسال الرابط" title="إرسال رابط التطبيق"><Icon n="link" /></button>
