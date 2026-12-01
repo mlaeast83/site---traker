@@ -6,12 +6,12 @@ COLOUR: deep site green ink, stone ground, teal for progress, orange/red only fo
 TYPE/LAYOUT: IBM Plex Sans Arabic; dark sidebar right (RTL), content cards up to 1320px.
 */
 :root {
-  --bg: #eef1ed; --panel: #ffffff; --panel2: #f6f8f5; --ink: #10231f; --ink2: #3d4f4a; --muted: #6b7c77;
-  --line: #dfe5e1; --line2: #cdd6d1;
+  --bg: #eef1ed; --panel: #ffffff; --panel2: #f6f8f5; --ink: #0c1d19; --ink2: #24332e; --muted: #46554f;
+  --line: #d6ded9; --line2: #b9c5bf;
   --brand: #0f766e; --brand2: #0d5f59; --brand-soft: #d6efe9;
-  --plan: #9db3ad; --base: #64748b;
-  --ok: #15803d; --ok-soft: #dcf2e3; --warn: #d97706; --warn-soft: #fdf0d9; --bad: #dc2626; --bad-soft: #fde4e2;
-  --side: #0d2b27; --side2: #133b35; --side-ink: #d7e6e1;
+  --plan: #8aa39c; --base: #55657a;
+  --ok: #15803d; --ok-soft: #dcf2e3; --warn: #c2410c; --warn-soft: #fdf0d9; --bad: #dc2626; --bad-soft: #fde4e2;
+  --side: #0d2b27; --side2: #164740; --side-ink: #ecf5f2;
   --r: 14px; --sh: 0 1px 2px rgba(16,35,31,.06), 0 4px 18px rgba(16,35,31,.05);
   --font: 'IBM Plex Sans Arabic', system-ui, -apple-system, 'Segoe UI', Tahoma, sans-serif;
   color-scheme: light;
@@ -30,7 +30,7 @@ h4 { font-size: 15px; font-weight: 600 }
 p { margin: 0 }
 small, .small { font-size: 13px }
 .muted { color: var(--muted) }
-.ok-t { color: var(--ok) } .warn-t { color: var(--warn) } .bad-t { color: var(--bad) } .danger-t { color: var(--bad) !important }
+.ok-t { color: #166534 } .warn-t { color: #9a3412 } .bad-t { color: #b91c1c } .danger-t { color: var(--bad) !important }
 .pre { white-space: pre-wrap }
 .num { font-variant-numeric: tabular-nums; white-space: nowrap }
 .ic { flex: none }
@@ -46,6 +46,9 @@ input[type=range] { padding: 0; border: 0; accent-color: var(--brand); box-shado
 input[type=color] { padding: 4px; height: 44px }
 input[type=date] { font-variant-numeric: tabular-nums }
 :focus-visible { outline: 2px solid var(--brand); outline-offset: 2px }
+::placeholder { color: #5f6f69; opacity: 1 }
+small, .small, .muted { font-weight: 500 }
+input:disabled, select:disabled, textarea:disabled { background: var(--panel2); color: var(--ink2) }
 
 /* buttons */
 .btn {
@@ -72,16 +75,16 @@ input[type=date] { font-variant-numeric: tabular-nums }
 .badge i { width: 7px; height: 7px; border-radius: 50%; background: currentColor }
 .badge.brand { background: var(--brand-soft); color: var(--brand2); border-color: transparent }
 .badge.ok { background: var(--ok-soft); color: var(--ok); border-color: transparent }
-.badge.warn { background: var(--warn-soft); color: #9a5503; border-color: transparent }
+.badge.warn { background: var(--warn-soft); color: #8a3a06; border-color: transparent }
 .badge.bad { background: var(--bad-soft); color: #b21c1c; border-color: transparent }
 
 /* layout */
 .app { display: grid; grid-template-columns: 264px minmax(0, 1fr); min-height: 100vh }
 .side { position: sticky; top: 0; height: 100vh; background: var(--side); color: var(--side-ink); display: flex; flex-direction: column; padding: 18px 14px; gap: 14px; z-index: 40 }
 .brand { display: flex; align-items: center; gap: 11px; color: #fff; padding: 4px 6px; text-decoration: none !important }
-.brand span { display: grid; line-height: 1.25 } .brand b { font-size: 17px } .brand small { color: #9fc2b9 }
+.brand span { display: grid; line-height: 1.25 } .brand b { font-size: 17px } .brand small { color: #c3ddd5 }
 .side-proj { display: grid; gap: 4px; padding: 0 4px }
-.side-proj small { color: #8fb3aa }
+.side-proj small { color: #c3ddd5; font-weight: 500 }
 .side-proj select { background: var(--side2); color: #fff; border-color: #24554c; min-height: 40px; font-size: 14px }
 .side nav { display: grid; gap: 2px; overflow-y: auto }
 .side nav a { display: flex; align-items: center; gap: 11px; padding: 10px 12px; border-radius: 10px; color: var(--side-ink); font-weight: 500; text-decoration: none }
@@ -90,7 +93,7 @@ input[type=date] { font-variant-numeric: tabular-nums }
 .side nav a.sep { margin-top: 10px; border-top: 1px solid #24554c; border-radius: 0; padding-top: 14px }
 .side-foot { margin-top: auto; display: flex; align-items: center; gap: 8px; padding: 10px 6px 0; border-top: 1px solid #24554c }
 .me { display: flex; align-items: center; gap: 9px; flex: 1 }
-.me span { display: grid; line-height: 1.3 } .me b { font-size: 14px; color: #fff } .me small { color: #8fb3aa; font-size: 12px }
+.me span { display: grid; line-height: 1.3 } .me b { font-size: 14px; color: #fff } .me small { color: #c3ddd5; font-size: 12.5px }
 .side-foot .icon-btn { color: #b6d2ca } .side-foot .icon-btn:hover { background: var(--side2) }
 .main { display: flex; flex-direction: column; min-height: 100vh }
 .top { position: sticky; top: 0; z-index: 30; display: flex; align-items: center; gap: 10px; padding: 10px clamp(14px, 3vw, 32px); background: rgba(238,241,237,.88); backdrop-filter: blur(10px); border-bottom: 1px solid var(--line) }
@@ -99,7 +102,7 @@ input[type=date] { font-variant-numeric: tabular-nums }
 .top-a { display: flex; align-items: center; gap: 6px }
 .bell em { position: absolute; top: 4px; left: 3px; min-width: 19px; height: 19px; padding: 0 5px; border-radius: 99px; background: var(--bad); color: #fff; font-size: 11px; font-style: normal; font-weight: 700; display: grid; place-items: center; border: 2px solid var(--bg) }
 .net { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; padding: 4px 10px; border-radius: 99px; font-weight: 600 }
-.net.off { background: var(--bad-soft); color: var(--bad) } .net.sync { background: var(--warn-soft); color: #9a5503 }
+.net.off { background: var(--bad-soft); color: #b91c1c } .net.sync { background: var(--warn-soft); color: #8a3a06 }
 main { flex: 1 }
 .page { max-width: 1320px; margin: 0 auto; padding: clamp(16px, 2.6vw, 30px) clamp(14px, 3vw, 32px) 90px; display: grid; gap: 18px; align-content: start }
 .page.narrow { max-width: 860px }
@@ -157,7 +160,7 @@ main { flex: 1 }
 .person span { display: grid; line-height: 1.25 } .person b { font-size: 14px } .person small { color: var(--muted); font-size: 12px }
 .pills { display: flex; flex-wrap: wrap; gap: 6px }
 .pills span, .pills button { border: 1px solid var(--line); background: var(--panel2); border-radius: 99px; padding: 3px 10px; font-size: 13px; border-inline-start: 4px solid var(--c, var(--line2)) }
-.pills span.warn { border-color: transparent; background: var(--warn-soft); color: #9a5503 }
+.pills span.warn { border-color: transparent; background: var(--warn-soft); color: #8a3a06 }
 .pills.sm span { font-size: 12px; padding: 1px 8px }
 .pills.pick button { cursor: pointer; min-height: 36px; font-weight: 600 }
 .pills.pick button.on { background: var(--ink); color: #fff; border-color: var(--ink); border-inline-start-color: var(--c) }
@@ -223,7 +226,7 @@ main { flex: 1 }
 .login-art { position: relative; background: var(--side); overflow: hidden }
 .login-art svg { position: absolute; inset: 0; width: 100%; height: 100% }
 .login-cap { position: absolute; inset-inline: 40px; bottom: 44px; color: #fff; display: grid; gap: 6px }
-.login-cap b { font-size: clamp(26px, 3vw, 40px); line-height: 1.15 } .login-cap span { color: #a9cbc2 }
+.login-cap b { font-size: clamp(26px, 3vw, 40px); line-height: 1.15 } .login-cap span { color: #d2e6df }
 .login-card { align-self: center; justify-self: center; width: min(400px, 100% - 32px); display: grid; gap: 14px; padding: 30px 0 }
 .login-card h1 { font-size: 30px }
 .onboard { width: min(460px, 100%); justify-items: stretch }
@@ -246,18 +249,18 @@ main { flex: 1 }
 .hero::before { content: ''; position: absolute; inset: 0 0 auto; height: 5px; background: linear-gradient(90deg, var(--brand), #2dd4bf) }
 .hero-ring { display: grid; justify-items: center; gap: 10px }
 .hero-txt { display: grid; gap: 12px }
-.hero-txt h1 { font-size: clamp(21px, 2.3vw, 30px) } .hero-txt h1.warn-h { color: #a14c04 }
+.hero-txt h1 { font-size: clamp(21px, 2.3vw, 30px) } .hero-txt h1.warn-h { color: #9a3412 }
 .kpis { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px }
 .kpi { background: var(--panel2); border: 1px solid var(--line); border-radius: 12px; padding: 11px 13px; display: grid; gap: 2px; border-top: 3px solid var(--line2) }
 .kpi-top { display: flex; align-items: center; gap: 6px; color: var(--muted); font-size: 13px; font-weight: 600 }
 .kpi b { font-size: clamp(19px, 2vw, 25px); font-variant-numeric: tabular-nums; line-height: 1.25 }
 .kpi small { color: var(--muted); font-size: 12.5px }
 .kpi.ok { border-top-color: var(--ok) } .kpi.warn { border-top-color: var(--warn) } .kpi.bad { border-top-color: var(--bad) }
-.kpi.ok b { color: var(--ok) } .kpi.warn b { color: #b25e04 } .kpi.bad b { color: var(--bad) }
+.kpi.ok b { color: #166534 } .kpi.warn b { color: #9a3412 } .kpi.bad b { color: #b91c1c }
 .fig { position: relative; width: 100% }
 .fig > svg { position: absolute; inset: 0 }
 .scurve .grid { stroke: var(--line); stroke-width: 1 }
-.tick { font-size: 11.5px; fill: var(--muted); font-family: var(--font) }
+.tick { font-size: 12px; fill: var(--ink2); font-family: var(--font); font-weight: 500 }
 .today { stroke: var(--bad); stroke-width: 1.5; stroke-dasharray: 4 3 } .today-l { fill: var(--bad); font-weight: 700 }
 .l-base { fill: none; stroke: var(--base); stroke-width: 1.8; stroke-dasharray: 6 5 }
 .l-plan { fill: none; stroke: var(--plan); stroke-width: 3 }
@@ -304,7 +307,7 @@ main { flex: 1 }
 .g-head { position: sticky; top: 61px; z-index: 5; background: var(--panel2); font-weight: 700; color: var(--ink2) }
 .g-head .g-time { min-height: 40px }
 .g-month { position: absolute; top: 0; bottom: 0; border-left: 1px solid var(--line2); padding: 9px 6px; font-size: 12.5px; white-space: nowrap; overflow: hidden }
-.g-day { position: absolute; bottom: 1px; font-size: 10px; color: var(--muted); font-weight: 500; transform: translateX(-50%) }
+.g-day { position: absolute; bottom: 1px; font-size: 11px; color: var(--ink2); font-weight: 500; transform: translateX(-50%) }
 .g-body { position: relative }
 .g-today { position: absolute; top: 0; bottom: 0; inset-inline: 0; pointer-events: none; z-index: 3; display: grid; grid-template-columns: minmax(260px, 36%) minmax(0, 1fr) }
 .g-today::after { content: ''; grid-column: 2; direction: ltr; background: linear-gradient(var(--bad), var(--bad)) no-repeat; background-size: 2px 100%; background-position: var(--x) 0; opacity: .7 }
@@ -314,11 +317,11 @@ main { flex: 1 }
 .g-sum { position: absolute; top: 20px; height: 8px; background: var(--ink2); border-radius: 2px; opacity: .55 }
 .g-sum i { display: block; height: 100%; background: var(--ink) }
 .g-act { cursor: pointer } .g-act:hover { background: #f7faf8 }
-.g-code { font-family: 'IBM Plex Mono', monospace; font-size: 11.5px; color: var(--muted) }
+.g-code { font-family: 'IBM Plex Mono', monospace; font-size: 12px; color: var(--ink2); font-weight: 600 }
 .g-title { font-weight: 600; font-size: 13.5px; line-height: 1.35; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden }
 .g-meta { font-size: 12px; color: var(--ink2); display: flex; align-items: center; gap: 5px; flex-wrap: wrap }
 .sdot { width: 8px; height: 8px; border-radius: 50%; display: inline-block }
-.pend { font-style: normal; background: var(--warn-soft); color: #9a5503; border-radius: 99px; padding: 0 7px; font-size: 11px; font-weight: 600 }
+.pend { font-style: normal; background: var(--warn-soft); color: #8a3a06; border-radius: 99px; padding: 0 7px; font-size: 11px; font-weight: 600 }
 .g-bar { position: absolute; top: 14px; height: 18px; border-radius: 5px; background: color-mix(in srgb, var(--c) 30%, white); border: 1px solid var(--c); overflow: hidden }
 .g-bar i { display: block; height: 100%; background: var(--c) }
 .s-overdue .g-bar { box-shadow: 0 0 0 2px var(--bad) } .s-late_start .g-bar, .s-behind .g-bar { box-shadow: 0 0 0 2px var(--warn) }
@@ -418,7 +421,7 @@ main { flex: 1 }
 
 /* notifications */
 .nlist button { grid-template-columns: auto minmax(0, 1fr) }
-.nlist li.read button { opacity: .62 }
+.nlist li.read button { opacity: .85 } .nlist li.read b { font-weight: 500 }
 .nic { width: 38px; height: 38px; border-radius: 10px; display: grid; place-items: center; background: var(--panel2); color: var(--ink2) }
 .sev-danger .nic { background: var(--bad-soft); color: var(--bad) } .sev-warning .nic { background: var(--warn-soft); color: var(--warn) } .sev-success .nic { background: var(--ok-soft); color: var(--ok) } .sev-info .nic { background: var(--brand-soft); color: var(--brand) }
 .nbody { display: grid; gap: 1px } .nbody small { font-size: 13px }
