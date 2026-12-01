@@ -172,15 +172,15 @@ main { flex: 1 }
 
 /* modal / drawer */
 .overlay { position: fixed; inset: 0; background: rgba(10,25,22,.45); z-index: 100; display: grid; place-items: center; padding: 16px; animation: fade .15s }
-.overlay.side { place-items: stretch end; padding: 0 }
+.overlay.drawer-wrap { place-items: stretch end; padding: 0 }
 @keyframes fade { from { opacity: 0 } }
-.modal { background: var(--panel); border-radius: 16px; width: min(620px, 100%); max-height: calc(100vh - 32px); display: flex; flex-direction: column; box-shadow: 0 20px 60px rgba(0,0,0,.25) }
+.modal { background: var(--panel); color: var(--ink); border-radius: 16px; width: min(620px, 100%); max-height: calc(100vh - 32px); display: flex; flex-direction: column; box-shadow: 0 20px 60px rgba(0,0,0,.25) }
 .modal.wide { width: min(940px, 100%) }
 .modal header, .drawer header { display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; padding: 16px 20px; border-bottom: 1px solid var(--line) }
 .modal-body { padding: 18px 20px; overflow-y: auto; display: grid; gap: 14px }
 .modal footer { display: flex; gap: 8px; justify-content: flex-end; flex-wrap: wrap; padding: 12px 20px; border-top: 1px solid var(--line); background: var(--panel2); border-radius: 0 0 16px 16px }
 .modal footer input { min-height: 42px }
-.drawer { background: var(--panel); width: min(640px, 100vw); height: 100%; display: flex; flex-direction: column; box-shadow: 0 0 60px rgba(0,0,0,.25); animation: slide .2s ease }
+.drawer { background: var(--panel); color: var(--ink); width: min(640px, 100vw); height: 100%; display: flex; flex-direction: column; box-shadow: 0 0 60px rgba(0,0,0,.25); animation: slide .2s ease }
 @keyframes slide { from { transform: translateX(-30px); opacity: .5 } }
 .drawer-body { padding: 18px 20px 40px; overflow-y: auto; display: grid; gap: 14px; align-content: start }
 .lb { place-items: center; cursor: zoom-out } .lb img { max-width: 96vw; max-height: 92vh; border-radius: 10px }
@@ -349,7 +349,7 @@ main { flex: 1 }
 .ad-facts { display: grid; gap: 6px; justify-items: start }
 .ad-facts p b { font-size: 18px }
 .dates { width: 100%; border-collapse: collapse; font-size: 14px }
-.dates th, .dates td { padding: 7px 8px; border-bottom: 1px solid var(--line); text-align: start; white-space: nowrap }
+.dates th, .dates td { color: var(--ink); padding: 7px 8px; border-bottom: 1px solid var(--line); text-align: start; white-space: nowrap }
 .dates thead th { color: var(--muted); font-weight: 600; font-size: 12.5px }
 .dates tbody th { color: var(--ink2); font-weight: 600 }
 .ad-actions { display: flex; flex-wrap: wrap; gap: 8px }

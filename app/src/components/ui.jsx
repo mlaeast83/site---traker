@@ -107,7 +107,7 @@ export function Drawer({ title, onClose, children, sub }) {
     return () => removeEventListener('keydown', k)
   }, [onClose])
   return (
-    <div className="overlay side" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
+    <div className="overlay drawer-wrap" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
       <aside className="drawer" role="dialog" aria-modal="true" aria-label={title}>
         <header><div><h3>{title}</h3>{sub && <p className="muted small">{sub}</p>}</div><button className="icon-btn" onClick={onClose} aria-label="إغلاق"><Icon n="x" /></button></header>
         <div className="drawer-body">{children}</div>
