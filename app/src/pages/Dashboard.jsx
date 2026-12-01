@@ -62,7 +62,7 @@ export function Dashboard() {
           <h1 className={variance < -1 ? 'warn-h' : ''}>{headline}</h1>
           <div className="kpis">
             <Kpi label="مؤشر الأداء الزمني SPI" value={m.spi.toFixed(2)} tone={m.spi < 0.9 ? 'bad' : m.spi < 1 ? 'warn' : 'ok'} sub={m.spi >= 1 ? 'أسرع من المخطط' : 'كل يوم عمل ينجز ' + (m.spi * 100).toFixed(0) + '% من المطلوب'} />
-            <Kpi label="الانتهاء المتوقع" value={fmtDate(m.forecast)} tone={m.delayDays ? 'bad' : 'ok'} sub={m.delayDays ? `بعد المخطط بـ ${m.delayDays} يوم` : `المخطط ${fmtDate(m.finish)}`} />
+            <Kpi label="الانتهاء المتوقع" value={m.noForecast ? 'لا يمكن توقعه بعد' : fmtDate(m.forecast)} tone={m.noForecast ? 'warn' : m.delayDays ? 'bad' : 'ok'} sub={m.noForecast ? `لم يُسجَّل إنجاز كافٍ · المخطط ${fmtDate(m.finish)}` : m.delayDays ? `بعد المخطط بـ ${m.delayDays} يوم` : `المخطط ${fmtDate(m.finish)}`} />
             <Kpi label="بنود تحتاج تدخلاً" value={lateActs.length} tone={lateActs.length ? 'warn' : 'ok'} sub={`${m.counts.overdue || 0} تجاوزت موعدها · ${m.counts.late_start || 0} تأخر بدؤها`} />
             <Kpi label="تقارير اليوم" value={`${todayIn.length}/${required.length}`} tone={missing.length ? 'warn' : ''} sub={manpowerToday ? `${num(manpowerToday)} عامل في الموقع اليوم` : 'العمالة تظهر من التقارير'} />
           </div>

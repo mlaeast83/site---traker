@@ -94,10 +94,11 @@ export function projectMetrics(acts, today = todayStr()) {
   const total = start && finish ? diffDays(finish, start) + 1 : 0
   let forecast = finish
   if (start && today > start && spi > 0.05 && spi < 1) forecast = addDays(start, Math.round(total / spi) - 1)
+  else if (start && today > start && planned > 0.5 && spi <= 0.05) forecast = null // too little recorded progress to forecast
   const counts = {}
   for (const a of acts) counts[a.state] = (counts[a.state] || 0) + 1
   const elapsed = start ? clamp(diffDays(today, start) + 1, 0, total) : 0
-  return { planned, actual, baseline, spi, start, finish, bFinish, forecast, total, elapsed, counts, delayDays: forecast && finish ? Math.max(0, diffDays(forecast, finish)) : 0 }
+  return { planned, actual, baseline, spi, start, finish, bFinish, forecast, total, elapsed, counts, delayDays: forecast && finish ? Math.max(0, diffDays(forecast, finish)) : 0, noForecast: forecast === null }
 }
 
 /** S-curve series: baseline, current plan, actual (to today). Step = 7 days. */
