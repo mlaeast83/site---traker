@@ -1,4 +1,5 @@
-import { useState } from 'react'
+import { useState, useEffect } from 'react'
+import { ago } from '../lib/util'
 import { useProject, useApp, toast } from '../lib/store'
 import { sb, must, translateError, callAdmin } from '../lib/supabase'
 import { Icon, Badge, Tabs, Modal, Field, Avatar, Empty } from '../components/ui'
@@ -8,7 +9,7 @@ export function Team() {
   const { can } = useProject()
   const { isSuper } = useApp()
   const [tab, setTab] = useState('members')
-  const items = [['members', 'الأعضاء'], ['teams', 'فرق العمل'], ['perms', 'مصفوفة الصلاحيات'], ...(can('project.manage') ? [['settings', 'إعدادات المشروع']] : [])]
+  const items = [['members', 'الأعضاء'], ...(isSuper ? [['users', 'كل المستخدمين']] : []), ['teams', 'فرق العمل'], ['perms', 'مصفوفة الصلاحيات'], ...(can('project.manage') ? [['settings', 'إعدادات المشروع']] : [])]
   return (
     <div className="page">
       <div className="page-h">
@@ -16,6 +17,7 @@ export function Team() {
         <Tabs value={tab} onChange={setTab} items={items} />
       </div>
       {tab === 'members' && <Members />}
+      {tab === 'users' && isSuper && <Users />}
       {tab === 'teams' && <Teams />}
       {tab === 'perms' && <Matrix editable={isSuper} />}
       {tab === 'settings' && <Settings />}
@@ -69,7 +71,7 @@ function Members() {
 
 function MemberForm({ m, onClose, onDone, pid, isSuper }) {
   const { ref } = useApp()
-  const [f, setF] = useState(m ? { role: m.role, trades: m.trades || [], daily_report_required: m.daily_report_required } : {
+  const [f, setF] = useState(m ? { role: m.role, trades: m.trades || [], daily_report_required: m.daily_report_required, full_name: m.profile.full_name || '', phone: m.profile.phone || '', whatsapp: m.profile.whatsapp || '', job_title: m.profile.job_title || '' } : {
     email: '', password: Math.random().toString(36).slice(2, 6) + 'Sh' + Math.floor(1000 + Math.random() * 9000), full_name: '', phone: '', job_title: '', role: 'site_engineer', trades: [], daily_report_required: true,
   })
   const [pw, setPw] = useState('')
@@ -82,7 +84,10 @@ function MemberForm({ m, onClose, onDone, pid, isSuper }) {
     try {
       if (m) {
         must(await sb.from('project_members').update({ role: f.role, trades: f.trades, daily_report_required: f.daily_report_required }).eq('project_id', pid).eq('user_id', m.user_id))
-        toast('حُدّثت صلاحيات العضو')
+        const p = m.profile
+        if (f.full_name !== (p.full_name || '') || f.phone !== (p.phone || '') || f.whatsapp !== (p.whatsapp || '') || f.job_title !== (p.job_title || ''))
+          await callAdmin({ action: 'update_user', project_id: pid, user_id: m.user_id, full_name: f.full_name.trim(), phone: f.phone.trim(), whatsapp: f.whatsapp.trim(), job_title: f.job_title.trim() })
+        toast('حُفظت بيانات العضو')
       } else {
         const out = await callAdmin({ action: 'create_user', project_id: pid, ...f })
         toast(out.existed ? 'الحساب موجود مسبقاً وأُضيف للمشروع' : 'أُنشئ الحساب وأُضيف للمشروع')
@@ -102,7 +107,7 @@ function MemberForm({ m, onClose, onDone, pid, isSuper }) {
   const roleObj = ref.roles.find((r) => r.code === f.role)
   const perms = ref.rolePerms.filter((x) => x.role === f.role).map((x) => ref.permissions.find((p) => p.code === x.perm)?.name)
   return (
-    <Modal title={m ? `صلاحيات ${m.profile.full_name}` : 'إضافة عضو للمشروع'} onClose={onClose} wide footer={<>
+    <Modal title={m ? `تعديل ${m.profile.full_name}` : 'إضافة عضو للمشروع'} onClose={onClose} wide footer={<>
       {m && <button className="btn ghost danger-t" onClick={remove}>إزالة من المشروع</button>}
       <button className="btn ghost" onClick={onClose}>إلغاء</button><button className="btn primary" disabled={busy} onClick={save}>{m ? 'حفظ' : 'إنشاء الحساب'}</button></>}>
       <div className="form-grid">
@@ -112,6 +117,12 @@ function MemberForm({ m, onClose, onDone, pid, isSuper }) {
           <Field label="كلمة المرور المؤقتة" hint="أرسلها للعضو، ويمكنه تغييرها لاحقاً"><input dir="ltr" value={f.password} onChange={(e) => set('password', e.target.value)} /></Field>
           <Field label="الهاتف / واتساب"><input dir="ltr" value={f.phone} onChange={(e) => set('phone', e.target.value)} placeholder="+2189…" /></Field>
           <Field label="المسمى الوظيفي"><input value={f.job_title} onChange={(e) => set('job_title', e.target.value)} /></Field>
+        </>}
+        {m && <>
+          <Field label="الاسم الكامل"><input value={f.full_name} onChange={(e) => set('full_name', e.target.value)} /></Field>
+          <Field label="المسمى الوظيفي"><input value={f.job_title} onChange={(e) => set('job_title', e.target.value)} /></Field>
+          <Field label="الهاتف"><input dir="ltr" value={f.phone} onChange={(e) => set('phone', e.target.value)} /></Field>
+          <Field label="واتساب"><input dir="ltr" value={f.whatsapp} onChange={(e) => set('whatsapp', e.target.value)} /></Field>
         </>}
         <Field label="الدور في المشروع"><select value={f.role} onChange={(e) => set('role', e.target.value)}>{roles.map((r) => <option key={r.code} value={r.code}>{r.name}</option>)}</select></Field>
         <div className="field wide"><span>صلاحيات «{roleObj?.name}»</span><div className="pills sm">{perms.map((p) => <span key={p}>{p}</span>)}</div></div>
@@ -236,5 +247,72 @@ function Settings() {
       <label className="check wide"><input type="checkbox" checked={f.require_verification} onChange={set('require_verification')} /><span>إدخالات المشرفين ورؤساء العمال تحتاج اعتماد مهندس الموقع أو الجودة قبل احتسابها</span></label>
       <div className="wide"><button className="btn primary" onClick={save}>حفظ الإعدادات</button></div>
     </div>
+  )
+}
+
+function Users() {
+  const { projects, ref, user } = useApp()
+  const [list, setList] = useState(null)
+  const [q, setQ] = useState('')
+  const [edit, setEdit] = useState(null)
+  const load = async () => { try { const out = await callAdmin({ action: 'list_users' }); setList(out.users || []) } catch (e) { toast(translateError(e), 'bad'); setList([]) } }
+  useEffect(() => { load() }, [])
+  if (!list) return <p className="muted">جارٍ تحميل المستخدمين…</p>
+  const pname = (id) => projects.find((p) => p.id === id)?.code || projects.find((p) => p.id === id)?.name || '—'
+  const rname = (c) => ref.roles.find((r) => r.code === c)?.name || c
+  const shown = list.filter((u) => !q || [u.full_name, u.email, u.phone, u.job_title].some((x) => (x || '').toLowerCase().includes(q.toLowerCase())))
+  return (
+    <>
+      <div className="row-a"><input placeholder="بحث بالاسم أو البريد أو الهاتف" value={q} onChange={(e) => setQ(e.target.value)} style={{ maxWidth: 340 }} /><span className="muted small">{list.length} مستخدم</span></div>
+      <div className="tbl-wrap"><table className="users-tbl">
+        <thead><tr><th>الاسم</th><th>البريد</th><th>الهاتف</th><th>المشاريع والأدوار</th><th>آخر دخول</th><th></th></tr></thead>
+        <tbody>{shown.map((u) => (
+          <tr key={u.id} className={u.active === false ? 'off' : ''}>
+            <td><b>{u.full_name}</b>{u.is_super && <Badge tone="brand">مطلقة</Badge>}{u.active === false && <Badge tone="bad">موقوف</Badge>}{u.job_title && <div className="small muted">{u.job_title}</div>}</td>
+            <td dir="ltr">{u.email}</td>
+            <td dir="ltr">{u.phone || '—'}</td>
+            <td className="small">{u.memberships.length ? u.memberships.map((m) => `${pname(m.project_id)}: ${rname(m.role)}`).join(' · ') : '—'}</td>
+            <td className="small">{u.last_sign_in_at ? ago(u.last_sign_in_at) : 'لم يدخل بعد'}</td>
+            <td><button className="icon-btn" onClick={() => setEdit(u)} aria-label="تعديل"><Icon n="edit" /></button></td>
+          </tr>))}</tbody>
+      </table></div>
+      {edit && <UserForm u={edit} self={edit.id === user.id} onClose={() => setEdit(null)} onDone={() => { setEdit(null); load() }} />}
+    </>
+  )
+}
+
+function UserForm({ u, self, onClose, onDone }) {
+  const [f, setF] = useState({ full_name: u.full_name || '', email: u.email || '', phone: u.phone || '', whatsapp: u.whatsapp || '', job_title: u.job_title || '', password: '' })
+  const [busy, setBusy] = useState(false)
+  const set = (k, v) => setF((x) => ({ ...x, [k]: v }))
+  const save = async () => {
+    if (f.password && f.password.length < 8) return toast('كلمة المرور 8 أحرف على الأقل', 'bad')
+    setBusy(true)
+    try {
+      const body = { action: 'update_user', user_id: u.id, full_name: f.full_name.trim(), phone: f.phone.trim(), whatsapp: f.whatsapp.trim(), job_title: f.job_title.trim() }
+      if (f.email.trim().toLowerCase() !== (u.email || '')) body.email = f.email.trim()
+      if (f.password) body.password = f.password
+      await callAdmin(body)
+      toast(f.password ? 'حُفظت البيانات وغُيّرت كلمة المرور' : 'حُفظت البيانات')
+      onDone()
+    } catch (e) { toast(translateError(e), 'bad') } finally { setBusy(false) }
+  }
+  const status = async (patch, msg) => { try { await callAdmin({ action: 'set_status', user_id: u.id, ...patch }); toast(msg); onDone() } catch (e) { toast(translateError(e), 'bad') } }
+  return (
+    <Modal title={`تعديل حساب ${u.full_name}`} onClose={onClose} wide footer={<>
+      <button className="btn ghost" onClick={onClose}>إلغاء</button><button className="btn primary" disabled={busy} onClick={save}>حفظ</button></>}>
+      <div className="form-grid">
+        <Field label="الاسم الكامل"><input value={f.full_name} onChange={(e) => set('full_name', e.target.value)} /></Field>
+        <Field label="البريد الإلكتروني (اسم الدخول)"><input type="email" dir="ltr" value={f.email} onChange={(e) => set('email', e.target.value)} /></Field>
+        <Field label="الهاتف"><input dir="ltr" value={f.phone} onChange={(e) => set('phone', e.target.value)} /></Field>
+        <Field label="واتساب"><input dir="ltr" value={f.whatsapp} onChange={(e) => set('whatsapp', e.target.value)} /></Field>
+        <Field label="المسمى الوظيفي"><input value={f.job_title} onChange={(e) => set('job_title', e.target.value)} /></Field>
+        <Field label="كلمة مرور جديدة" hint="اتركها فارغة إن لم ترد تغييرها — 8 أحرف على الأقل"><input dir="ltr" value={f.password} onChange={(e) => set('password', e.target.value)} autoComplete="new-password" /></Field>
+        {!self && <div className="wide sub-sec"><h4>حالة الحساب</h4><div className="row-a">
+          <button className="btn ghost" onClick={() => status({ active: u.active === false }, u.active === false ? 'أُعيد تفعيل الحساب' : 'أُوقف الحساب')}>{u.active === false ? 'إعادة التفعيل' : 'إيقاف الحساب'}</button>
+          <button className="btn ghost" onClick={() => status({ is_super: !u.is_super }, u.is_super ? 'سُحبت الصلاحيات المطلقة' : 'مُنحت الصلاحيات المطلقة')}>{u.is_super ? 'سحب الصلاحيات المطلقة' : 'منح صلاحيات مطلقة'}</button>
+        </div></div>}
+      </div>
+    </Modal>
   )
 }

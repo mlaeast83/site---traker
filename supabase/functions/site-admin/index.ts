@@ -113,6 +113,45 @@ Deno.serve(async (req) => {
       return json({ ok: true });
     }
 
+    if (action === "list_users") {
+      if (!isSuper) return json({ error: "مقصور على أصحاب الصلاحيات المطلقة" }, 403);
+      const emails = new Map<string, { email?: string; last?: string | null }>();
+      for (let page = 1; page < 20; page++) {
+        const { data } = await admin.auth.admin.listUsers({ page, perPage: 200 });
+        for (const u of data?.users || []) emails.set(u.id, { email: u.email, last: u.last_sign_in_at });
+        if (!data || data.users.length < 200) break;
+      }
+      const { data: profs } = await db.from("profiles").select("*").order("created_at");
+      const { data: mem } = await db.from("project_members").select("user_id, project_id, role");
+      return json({ users: (profs || []).map((p) => ({ ...p, email: emails.get(p.id)?.email || null, last_sign_in_at: emails.get(p.id)?.last || null, memberships: (mem || []).filter((m) => m.user_id === p.id) })) });
+    }
+
+    if (action === "update_user") {
+      const { user_id, project_id, full_name, phone, whatsapp, job_title, email, password } = body;
+      if (!isSuper) {
+        if (!(await canManage(project_id))) return json({ error: "ليست لديك صلاحية" }, 403);
+        const { data: tm } = await db.from("project_members").select("user_id").eq("project_id", project_id).eq("user_id", user_id).maybeSingle();
+        const { data: tp } = await db.from("profiles").select("is_super").eq("id", user_id).maybeSingle();
+        if (!tm || tp?.is_super) return json({ error: "لا يمكنك تعديل هذا المستخدم" }, 403);
+      }
+      const authPatch: Record<string, unknown> = {};
+      if (email) { authPatch.email = String(email).trim().toLowerCase(); authPatch.email_confirm = true; }
+      if (password) { if (String(password).length < 8) return json({ error: "كلمة المرور 8 أحرف على الأقل" }, 400); authPatch.password = password; }
+      if (Object.keys(authPatch).length) {
+        const { error } = await admin.auth.admin.updateUserById(user_id, authPatch);
+        if (error) return json({ error: /already/i.test(error.message) ? "هذا البريد مستخدم لحساب آخر" : error.message }, 400);
+      }
+      const patch: Record<string, unknown> = {};
+      for (const [k, v] of Object.entries({ full_name, phone, whatsapp, job_title })) if (v !== undefined) patch[k] = v === "" ? null : v;
+      if (patch.full_name === null) delete patch.full_name;
+      if (Object.keys(patch).length) {
+        const { error } = await db.from("profiles").update(patch).eq("id", user_id);
+        if (error) return json({ error: error.message }, 400);
+      }
+      await db.from("audit_log").insert({ project_id: project_id || null, actor: callerId, action: "update_user", entity: "user", entity_id: user_id, details: { fields: [...Object.keys(patch), ...Object.keys(authPatch).filter((k) => k !== "password"), ...(password ? ["password"] : [])] } });
+      return json({ ok: true });
+    }
+
     return json({ error: "إجراء غير معروف" }, 400);
   } catch (e) {
     return json({ error: String((e as Error)?.message || e) }, 500);

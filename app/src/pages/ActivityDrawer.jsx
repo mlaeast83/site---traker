@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { useProject, useApp, toast, go } from '../lib/store'
 import { sb, must, translateError, uploadPhoto } from '../lib/supabase'
 import { STATES, UNITS, fmtDate, todayStr, diffDays, num, fmtTime, clamp } from '../lib/util'
-import { Drawer, Ring, Badge, Icon, Field, PhotoPicker, Photo, Lightbox, Avatar } from '../components/ui'
+import { Drawer, Ring, Badge, Icon, Field, PhotoPicker, Photo, Lightbox, Avatar, Modal } from '../components/ui'
 import { TaskForm } from './Tasks'
 
 export function ActivityDrawer({ a, onClose }) {
@@ -14,6 +14,7 @@ export function ActivityDrawer({ a, onClose }) {
   const byQty = a.planned_qty > 0
   const [mode, setMode] = useState(null) // 'progress' | 'edit' | 'task'
   const [lb, setLb] = useState(null)
+  const [editE, setEditE] = useState(null)
   const st = STATES[a.state]
   const canEnter = canOnAct(a, 'progress.enter')
   const canVerify = canOnAct(a, 'progress.verify')
@@ -81,7 +82,8 @@ export function ActivityDrawer({ a, onClose }) {
                 {e.photos?.length > 0 && <div className="photos">{e.photos.map((p) => <Photo key={p} path={p} onClick={setLb} />)}</div>}
                 <div className="en-act">
                   {e.status === 'pending' && canVerify && <><button className="btn sm primary" onClick={() => review(e, 'approved')}><Icon n="check" s={16} />اعتماد</button><button className="btn sm ghost" onClick={() => review(e, 'rejected')}>رفض</button></>}
-                  {e.status === 'pending' && e.entered_by === user.id && <button className="btn sm ghost" onClick={() => del(e)}><Icon n="trash" s={16} />حذف</button>}
+                  {isSuper ? <><button className="btn sm ghost" onClick={() => setEditE(e)}><Icon n="edit" s={16} />تعديل</button><button className="btn sm ghost danger-t" onClick={() => { if (confirm('حذف هذا الإدخال نهائياً؟')) del(e) }}><Icon n="trash" s={16} />حذف</button></>
+                    : e.status === 'pending' && e.entered_by === user.id && <button className="btn sm ghost" onClick={() => del(e)}><Icon n="trash" s={16} />حذف</button>}
                 </div>
               </div>
             </li>
@@ -89,6 +91,7 @@ export function ActivityDrawer({ a, onClose }) {
         </ul>
       )}
       <Lightbox url={lb} onClose={() => setLb(null)} />
+      {editE && <EntryEdit e={editE} byQty={byQty} unit={UNITS[a.unit]} onClose={() => setEditE(null)} onDone={() => { setEditE(null); reload() }} />}
     </Drawer>
   )
 }
@@ -166,5 +169,29 @@ function EditAct({ a, members, trades, isSuper, onDone, onCancel }) {
       <Field label="ملاحظات" wide><textarea rows={2} value={f.notes} onChange={set('notes')} /></Field>
       <div className="wide row-a"><button className="btn primary">حفظ</button><button type="button" className="btn ghost" onClick={onCancel}>إلغاء</button></div>
     </form>
+  )
+}
+
+function EntryEdit({ e, byQty, unit, onClose, onDone }) {
+  const [f, setF] = useState({ v: byQty ? e.qty ?? '' : e.percent ?? '', entry_date: e.entry_date, location: e.location || '', notes: e.notes || '', status: e.status })
+  const set = (k) => (ev) => setF((x) => ({ ...x, [k]: ev.target.value }))
+  const save = async () => {
+    const v = Number(f.v)
+    if (!(v >= 0) || (!byQty && v > 100)) return toast('قيمة غير صحيحة', 'bad')
+    try {
+      must(await sb.from('progress_entries').update({ [byQty ? 'qty' : 'percent']: v, entry_date: f.entry_date, location: f.location || null, notes: f.notes || null, status: f.status }).eq('id', e.id))
+      toast('حُفظ التعديل'); onDone()
+    } catch (err) { toast(translateError(err), 'bad') }
+  }
+  return (
+    <Modal title="تعديل إدخال إنجاز" onClose={onClose} footer={<><button className="btn ghost" onClick={onClose}>إلغاء</button><button className="btn primary" onClick={save}>حفظ</button></>}>
+      <div className="form-grid">
+        <Field label={byQty ? `الكمية (${unit})` : 'النسبة التراكمية %'}><input type="number" inputMode="decimal" value={f.v} onChange={set('v')} /></Field>
+        <Field label="التاريخ"><input type="date" value={f.entry_date} onChange={set('entry_date')} /></Field>
+        <Field label="الموقع / المحور"><input value={f.location} onChange={set('location')} /></Field>
+        <Field label="الحالة"><select value={f.status} onChange={set('status')}><option value="approved">معتمد</option><option value="pending">بانتظار الاعتماد</option><option value="rejected">مرفوض</option></select></Field>
+        <Field label="ملاحظات" wide><textarea value={f.notes} onChange={set('notes')} /></Field>
+      </div>
+    </Modal>
   )
 }

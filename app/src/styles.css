@@ -36,6 +36,7 @@ small, .small { font-size: 13px }
 .ic { flex: none }
 input, select, textarea, button { font: inherit; color: inherit }
 input, select, textarea {
+  color: #000 !important; font-weight: 500; -webkit-text-fill-color: #000;
   width: 100%; min-height: 44px; padding: 9px 12px; border: 1px solid var(--line2); border-radius: 10px; background: #fff; font-size: 16px;
   transition: border-color .15s, box-shadow .15s;
 }
@@ -48,7 +49,9 @@ input[type=date] { font-variant-numeric: tabular-nums }
 :focus-visible { outline: 2px solid var(--brand); outline-offset: 2px }
 ::placeholder { color: #5f6f69; opacity: 1 }
 small, .small, .muted { font-weight: 500 }
-input:disabled, select:disabled, textarea:disabled { background: var(--panel2); color: var(--ink2) }
+input:disabled, select:disabled, textarea:disabled { background: var(--panel2); color: #000 !important; -webkit-text-fill-color: #000; opacity: 1 }
+select option { color: #000 }
+.field > span, .field label, label { color: #000 }
 
 /* buttons */
 .btn {
@@ -147,7 +150,7 @@ main { flex: 1 }
 /* forms */
 .form-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 12px 14px; align-items: start }
 .form-grid h4, .form-grid .wide { grid-column: 1 / -1 }
-.field { display: grid; gap: 5px } .field > span { font-size: 13.5px; font-weight: 600; color: var(--ink2) }
+.field { display: grid; gap: 5px } .field > span { font-size: 13.5px; font-weight: 600; color: #000 }
 .check { display: flex; gap: 10px; align-items: center; cursor: pointer; font-size: 14.5px; padding: 6px 0 }
 .slider { display: flex; align-items: center; gap: 10px } .slider input[type=number] { width: 84px; flex: none }
 .sub-sec { display: grid; gap: 8px; padding: 12px; border: 1px dashed var(--line2); border-radius: 12px }
@@ -495,3 +498,10 @@ main { flex: 1 }
   .tbl { font-size: 11px } .tbl tr { break-inside: avoid }
   a { color: inherit }
 }
+
+/* users admin */
+.users-tbl { width: 100%; border-collapse: collapse; background: #fff; border: 1px solid var(--line); border-radius: 12px; overflow: hidden }
+.users-tbl th, .users-tbl td { padding: 10px 12px; text-align: start; border-bottom: 1px solid var(--line); font-size: 14px; vertical-align: middle }
+.users-tbl th { background: var(--panel2); color: var(--ink); font-weight: 700 }
+.users-tbl tr.off td { opacity: .6 }
+.tbl-wrap { overflow-x: auto }
