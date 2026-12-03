@@ -154,6 +154,10 @@ export const queue = {
   set(q) { try { localStorage.setItem(QKEY, JSON.stringify(q)) } catch { /* ignore */ } },
 }
 export const isOffline = (e) => !navigator.onLine || /Failed to fetch|NetworkError|Load failed|تعذّر الاتصال/i.test(e?.message || '')
+// A replayed insert that already committed on a previous attempt (idempotency key clash).
+export const isDuplicate = (e) => e?.code === '23505' || /duplicate key|already exists/i.test(e?.message || '')
+// Stable idempotency key for offline-queued inserts.
+export const newTxId = () => (globalThis.crypto?.randomUUID?.() || `${Date.now()}-${Math.random().toString(16).slice(2)}`)
 
 // ---------- revoke: wipe the app's data/caches from this device ----------
 export async function wipeLocal() {

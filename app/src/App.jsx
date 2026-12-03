@@ -13,6 +13,7 @@ import { Revisions } from './pages/Revisions'
 import { Team } from './pages/Team'
 import { Notifications } from './pages/Notifications'
 import { MyWork } from './pages/MyWork'
+import { Health } from './pages/Health'
 import { InstallButton } from './components/Install'
 import { wipeLocal } from './lib/util'
 
@@ -87,7 +88,7 @@ function Frame({ page, menu, setMenu, global }) {
 
   let body
   if (global) {
-    body = page === 'notifications' ? <Notifications /> : <Portfolio />
+    body = page === 'notifications' ? <Notifications /> : page === 'health' ? <Health /> : <Portfolio />
   } else if (prj.loading) body = <Loading />
   else if (prj.error) body = <div className="page"><div className="card err">{prj.error}</div></div>
   else if (prj.missing) body = <div className="page"><div className="card">المشروع غير موجود أو لا تملك صلاحية الاطلاع عليه.</div></div>
@@ -119,7 +120,10 @@ function Frame({ page, menu, setMenu, global }) {
         )}
         <nav>
           {global ? (
-            <a href="#/" className={cur === 'portfolio' ? 'on' : ''}><Icon n="home" />كل المشاريع</a>
+            <>
+              <a href="#/" className={cur === 'portfolio' ? 'on' : ''}><Icon n="home" />كل المشاريع</a>
+              {profile.is_super && <a href="#/health" className={cur === 'health' ? 'on' : ''}><Icon n="shield" />صحة النظام</a>}
+            </>
           ) : (
             <>
               {nav.map(([k, ic, l]) => <a key={k} href={`#/p/${prj.pid}/${k}`} className={cur === k ? 'on' : ''}><Icon n={ic} />{l}</a>)}

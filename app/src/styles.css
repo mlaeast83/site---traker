@@ -529,3 +529,23 @@ main { flex: 1 }
 .si-t { display: flex; flex-direction: column; min-width: 0 }
 .si-t b { font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis }
 .si-a { display: flex; align-items: center; gap: 6px; flex-shrink: 0 }
+
+/* ---- system health (super) ---- */
+.hstats { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 12px; margin: 14px 0 }
+.hstat { flex-direction: row; display: flex; align-items: center; gap: 12px; padding: 14px }
+.hstat small { color: var(--muted); display: block; font-size: 12.5px } .hstat b { font-size: 17px }
+.hstat-ic { width: 40px; height: 40px; border-radius: 11px; display: grid; place-items: center; background: var(--panel2); color: var(--muted); flex: 0 0 auto }
+.hstat-ic.ok { background: var(--ok-soft); color: var(--ok) } .hstat-ic.warn { background: var(--warn-soft); color: var(--warn) } .hstat-ic.bad { background: var(--bad-soft); color: var(--bad) }
+.hsec { margin-top: 14px } .hsec h3 { margin: 0 }
+.hlist { list-style: none; margin: 0; padding: 0 }
+.hlist li { display: flex; justify-content: space-between; gap: 12px; padding: 10px 0; border-bottom: 1px solid var(--line); font-size: 14.5px }
+.hlist li:last-child { border-bottom: 0 }
+.hlist span { color: var(--muted) }
+.hlist b.ok { color: var(--ok) } .hlist b.bad { color: var(--bad) }
+.hbtns { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin-top: 4px }
+.hmsg { color: var(--muted); font-size: 14px }
+.htable { width: 100%; border-collapse: collapse; font-size: 14px }
+.htable td { padding: 9px 6px; border-bottom: 1px solid var(--line); vertical-align: top }
+.htable tr:last-child td { border-bottom: 0 }
+.hlvl { display: inline-block; color: #fff; border-radius: 99px; padding: 1px 9px; font-size: 11px; white-space: nowrap }
+.hmsgc { width: 100% } .htime { color: var(--muted); white-space: nowrap; text-align: left; direction: ltr }

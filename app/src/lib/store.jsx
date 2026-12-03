@@ -1,6 +1,9 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react'
 import { sb, must, translateError } from './supabase'
-import { queue, isOffline } from './util'
+import { queue, isOffline, isDuplicate, newTxId } from './util'
+
+// Tables whose inserts carry a client idempotency key (see migration 011).
+const IDEMPOTENT_INSERT = new Set(['progress_entries'])
 
 const Ctx = createContext(null)
 export const useApp = () => useContext(Ctx)
@@ -118,7 +121,11 @@ export function AppProvider({ children }) {
       try {
         if (item.op === 'insert') must(await sb.from(item.table).insert(item.row))
         else if (item.op === 'upsert') must(await sb.from(item.table).upsert(item.row, { onConflict: item.onConflict }))
-      } catch (e) { if (isOffline(e)) left.push(item); else toast('تعذّر مزامنة إدخال محفوظ: ' + translateError(e), 'bad') }
+      } catch (e) {
+        if (isOffline(e)) left.push(item)
+        else if (isDuplicate(e)) { /* already saved on an earlier attempt — drop silently */ }
+        else toast('تعذّر مزامنة إدخال محفوظ: ' + translateError(e), 'bad')
+      }
     }
     queue.set(left); setPending(left.length)
     if (q.length !== left.length) toast(`تمت مزامنة ${q.length - left.length} إدخال محفوظ دون اتصال`)
@@ -133,12 +140,16 @@ export function AppProvider({ children }) {
 
   /** Insert/upsert that falls back to the offline queue. */
   const write = useCallback(async (table, row, { op = 'insert', onConflict } = {}) => {
+    // Attach a stable idempotency key before the first attempt, so a lost-response
+    // replay from the offline queue can't create a duplicate (migration 011).
+    const out = (op === 'insert' && IDEMPOTENT_INSERT.has(table) && !row.client_tx_id)
+      ? { ...row, client_tx_id: newTxId() } : row
     try {
-      const q = op === 'upsert' ? sb.from(table).upsert(row, { onConflict }) : sb.from(table).insert(row)
+      const q = op === 'upsert' ? sb.from(table).upsert(out, { onConflict }) : sb.from(table).insert(out)
       return must(await q.select())
     } catch (e) {
       if (isOffline(e)) {
-        queue.push({ table, row, op, onConflict }); setPending(queue.all().length)
+        queue.push({ table, row: out, op, onConflict }); setPending(queue.all().length)
         toast('لا يوجد اتصال — حُفظ الإدخال وسيُرسل تلقائياً عند عودة الشبكة', 'warn')
         return null
       }
