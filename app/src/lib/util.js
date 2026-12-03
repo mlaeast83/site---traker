@@ -159,6 +159,25 @@ export const isDuplicate = (e) => e?.code === '23505' || /duplicate key|already 
 // Stable idempotency key for offline-queued inserts.
 export const newTxId = () => (globalThis.crypto?.randomUUID?.() || `${Date.now()}-${Math.random().toString(16).slice(2)}`)
 
+// ---------- free password-strength check (local; blocks weak/common passwords) ----------
+// A no-cost stand-in for Supabase's Pro-only leaked-password protection: rejects short,
+// letters-only/digits-only, repeated-character, and well-known common passwords.
+const COMMON_PW = new Set([
+  'password', 'password1', 'password123', 'passw0rd', 'qwerty', 'qwerty123', 'azerty',
+  '12345678', '123456789', '1234567890', '123123123', '11111111', '00000000', '12341234',
+  'abc12345', 'abcd1234', 'aa123456', 'a1234567', 'iloveyou', 'welcome1', 'admin123',
+  'administrator', 'letmein1', 'sunshine1', 'football1', 'monkey12', 'dragon12', 'master12',
+  'shaghaf1', 'shaghaf123', 'test1234', 'changeme', 'default1', 'company1',
+])
+export function passwordIssue(pw) {
+  const p = String(pw || '')
+  if (p.length < 8) return 'كلمة المرور يجب أن تكون 8 أحرف على الأقل'
+  if (!(/[a-zA-Z]/.test(p) && /\d/.test(p))) return 'اجعل كلمة المرور تجمع بين حروف وأرقام على الأقل'
+  if (/^(.)\1+$/.test(p)) return 'كلمة المرور ضعيفة (تكرار حرف واحد) — اختر غيرها'
+  if (COMMON_PW.has(p.toLowerCase())) return 'كلمة مرور شائعة جداً وسهلة التخمين — اختر غيرها'
+  return ''
+}
+
 // ---------- revoke: wipe the app's data/caches from this device ----------
 export async function wipeLocal() {
   try { queue.set([]); localStorage.removeItem(QKEY) } catch { /* ignore */ }

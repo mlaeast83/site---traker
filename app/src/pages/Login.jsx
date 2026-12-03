@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { sb, must, translateError } from '../lib/supabase'
 import { useApp, toast } from '../lib/store'
+import { passwordIssue } from '../lib/util'
 import { Icon } from '../components/ui'
 import { InstallButton } from '../components/Install'
 
@@ -18,6 +19,8 @@ export function Login() {
         const { error } = await sb.auth.signInWithPassword({ email: email.trim(), password: pw })
         if (error) throw error
       } else {
+        const issue = passwordIssue(pw)
+        if (issue) { setMsg(issue); setBusy(false); return }
         const { data, error } = await sb.auth.signUp({ email: email.trim(), password: pw, options: { emailRedirectTo: location.origin + location.pathname } })
         if (error) throw error
         // Supabase answers a repeated sign-up with a user that has no identities and sends no email
@@ -51,7 +54,8 @@ export function Login() {
         <h1>متابعة التنفيذ</h1>
         <p className="muted">شغف للإعمار — نظام متابعة المواقع والمشاريع</p>
         <label className="field"><span>البريد الإلكتروني</span><input type="email" required autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} dir="ltr" /></label>
-        <label className="field"><span>كلمة المرور</span><input type="password" required minLength={6} autoComplete={mode === 'in' ? 'current-password' : 'new-password'} value={pw} onChange={(e) => setPw(e.target.value)} dir="ltr" /></label>
+        <label className="field"><span>كلمة المرور</span><input type="password" required minLength={mode === 'in' ? 6 : 8} autoComplete={mode === 'in' ? 'current-password' : 'new-password'} value={pw} onChange={(e) => setPw(e.target.value)} dir="ltr" /></label>
+        {mode === 'up' && <small className="muted" style={{ marginTop: -6 }}>8 أحرف على الأقل، وتجمع بين حروف وأرقام.</small>}
         {msg && <div className="note">{msg}</div>}
         <button className="btn primary lg" disabled={busy}>{busy ? '…' : mode === 'in' ? 'دخول' : 'إنشاء الحساب'}</button>
         <button type="button" className="link" onClick={() => { setMode(mode === 'in' ? 'up' : 'in'); setMsg('') }}>

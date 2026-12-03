@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react'
-import { ago } from '../lib/util'
+import { ago, passwordIssue } from '../lib/util'
 import { useProject, useApp, toast } from '../lib/store'
 import { sb, must, translateError, callAdmin } from '../lib/supabase'
 import { Icon, Badge, Tabs, Modal, Field, Avatar, Empty } from '../components/ui'
@@ -89,6 +89,8 @@ function MemberForm({ m, onClose, onDone, pid, isSuper }) {
           await callAdmin({ action: 'update_user', project_id: pid, user_id: m.user_id, full_name: f.full_name.trim(), phone: f.phone.trim(), whatsapp: f.whatsapp.trim(), job_title: f.job_title.trim() })
         toast('حُفظت بيانات العضو')
       } else {
+        const issue = passwordIssue(f.password)
+        if (issue) { toast(issue, 'bad'); setBusy(false); return }
         const out = await callAdmin({ action: 'create_user', project_id: pid, ...f })
         toast(out.existed ? 'الحساب موجود مسبقاً وأُضيف للمشروع' : 'أُنشئ الحساب وأُضيف للمشروع')
         onDone({ name: f.full_name, email: f.email.trim().toLowerCase(), password: out.existed ? null : f.password, phone: f.phone, role: roleObj?.name })
@@ -101,6 +103,8 @@ function MemberForm({ m, onClose, onDone, pid, isSuper }) {
     try { must(await sb.from('project_members').delete().eq('project_id', pid).eq('user_id', m.user_id)); toast('أُزيل العضو من المشروع'); onDone() } catch (e) { toast(translateError(e), 'bad') }
   }
   const reset = async () => {
+    const issue = passwordIssue(pw)
+    if (issue) return toast(issue, 'bad')
     try { await callAdmin({ action: 'reset_password', project_id: pid, user_id: m.user_id, password: pw }); toast('تم تعيين كلمة المرور الجديدة'); setPw('') } catch (e) { toast(translateError(e), 'bad') }
   }
   const suspend = async (active) => { try { await callAdmin({ action: 'set_status', user_id: m.user_id, active }); toast(active ? 'أُعيد تفعيل الحساب' : 'أُوقف الحساب'); onDone() } catch (e) { toast(translateError(e), 'bad') } }
@@ -286,7 +290,7 @@ function UserForm({ u, self, onClose, onDone }) {
   const [busy, setBusy] = useState(false)
   const set = (k, v) => setF((x) => ({ ...x, [k]: v }))
   const save = async () => {
-    if (f.password && f.password.length < 8) return toast('كلمة المرور 8 أحرف على الأقل', 'bad')
+    if (f.password) { const issue = passwordIssue(f.password); if (issue) return toast(issue, 'bad') }
     setBusy(true)
     try {
       const body = { action: 'update_user', user_id: u.id, full_name: f.full_name.trim(), phone: f.phone.trim(), whatsapp: f.whatsapp.trim(), job_title: f.job_title.trim() }
