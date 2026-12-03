@@ -1,9 +1,27 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
-  <rect width="512" height="512" rx="112" fill="#0d2b27"/>
-  <path d="M96 388h320" stroke="#e8efe9" stroke-width="22" stroke-linecap="round"/>
-  <rect x="128" y="250" width="58" height="138" rx="10" fill="#2dd4bf"/>
-  <rect x="227" y="190" width="58" height="198" rx="10" fill="#5eead4"/>
-  <rect x="326" y="118" width="58" height="270" rx="10" fill="#f97316"/>
-  <path d="M120 214 L222 150 L300 176 L398 96" fill="none" stroke="#e8efe9" stroke-width="16" stroke-linecap="round" stroke-linejoin="round"/>
-  <circle cx="398" cy="96" r="22" fill="#e8efe9"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="متابعة التنفيذ">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#3D9AD8"/>
+      <stop offset="1" stop-color="#1F6DB4"/>
+    </linearGradient>
+  </defs>
+  <rect width="512" height="512" rx="116" fill="url(#bg)"/>
+  <!-- completed floors (solid) -->
+  <g fill="#ffffff">
+    <rect x="176" y="358" width="160" height="34" rx="7"/>
+    <rect x="176" y="313" width="160" height="34" rx="7"/>
+    <rect x="176" y="268" width="160" height="34" rx="7"/>
+    <rect x="176" y="223" width="160" height="34" rx="7"/>
+  </g>
+  <!-- remaining floors (under construction, outlined) -->
+  <g fill="none" stroke="#ffffff" stroke-width="9" stroke-opacity="0.72">
+    <rect x="180.5" y="178.5" width="151" height="29" rx="6"/>
+    <rect x="180.5" y="133.5" width="151" height="29" rx="6"/>
+  </g>
+  <!-- current-level progress marker -->
+  <rect x="158" y="203" width="196" height="16" rx="8" fill="#E8694A"/>
+  <circle cx="354" cy="211" r="15" fill="#E8694A"/>
+  <path d="M348 211l5 5 8-9" fill="none" stroke="#ffffff" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round"/>
+  <!-- ground line -->
+  <rect x="150" y="400" width="212" height="15" rx="7.5" fill="#ffffff" fill-opacity="0.92"/>
 </svg>

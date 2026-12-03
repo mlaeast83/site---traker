@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useState, useEffect } from 'react'
 import { useProject, useApp, useRoute, toast, go } from '../lib/store'
 import { sb, must, translateError } from '../lib/supabase'
 import { todayStr, addDays, weekStart, monthStart, monthEnd, fmtDate, TASK_STATUS, PRIORITY, PERIOD, diffDays } from '../lib/util'
@@ -20,7 +20,12 @@ export function Tasks() {
   const openT = T.data?.find((t) => t.id === query.t)
 
   const all = (T.data || []).filter((t) => !t.is_template)
-  const scoped = scope === 'mine' ? all.filter((t) => t.assignees.includes(user.id) || t.created_by === user.id) : all
+  const kids = {}
+  for (const t of all) if (t.parent_id) (kids[t.parent_id] = kids[t.parent_id] || []).push(t)
+  // managers see top-level tasks (subtasks appear nested inside); a person sees their own items, subtasks included
+  const scoped = scope === 'mine'
+    ? all.filter((t) => t.assignees.includes(user.id) || t.created_by === user.id)
+    : all.filter((t) => !t.parent_id)
   const ws = weekStart(today), we = addDays(ws, 6), ms = monthStart(today), me = monthEnd(today)
   const open = (t) => !['done', 'cancelled'].includes(t.status)
   const sets = {
@@ -51,7 +56,7 @@ export function Tasks() {
       {T.loading ? <Loading /> : T.error ? <div className="card err">{T.error}</div> : !list.length ? (
         <Empty icon="tasks" title="لا توجد مهام هنا">{view === 'templates' ? 'المهام المتكررة تُنشئ نسخة جديدة تلقائياً كل يوم أو أسبوع أو شهر.' : 'أضف مهمة أو غيّر الفترة.'}</Empty>
       ) : view === 'templates' ? (
-        <div className="tlist">{list.map((t) => <TaskCard key={t.id} t={t} person={person} acts={acts} onOpen={() => go(`#/p/${pid}/tasks?t=${t.id}`)} />)}</div>
+        <div className="tlist">{list.map((t) => <TaskCard key={t.id} t={t} sub={kids[t.id]} person={person} acts={acts} onOpen={() => go(`#/p/${pid}/tasks?t=${t.id}`)} />)}</div>
       ) : (
         <div className="kanban">
           {cols.map((c) => {
@@ -59,7 +64,7 @@ export function Tasks() {
             return (
               <section key={c} className={'kcol k-' + c}>
                 <h3>{TASK_STATUS[c].label}<em>{items.length}</em></h3>
-                {items.map((t) => <TaskCard key={t.id} t={t} person={person} acts={acts} today={today} onOpen={() => go(`#/p/${pid}/tasks?t=${t.id}`)} onStatus={async (s) => { await setStatus(t, s); T.reload() }} me={user.id} />)}
+                {items.map((t) => <TaskCard key={t.id} t={t} sub={kids[t.id]} person={person} acts={acts} today={today} onOpen={() => go(`#/p/${pid}/tasks?t=${t.id}`)} onStatus={async (s) => { await setStatus(t, s); T.reload() }} me={user.id} />)}
               </section>
             )
           })}
@@ -76,10 +81,11 @@ async function setStatus(t, status, extra = {}) {
   catch (e) { toast(translateError(e), 'bad') }
 }
 
-export function TaskCard({ t, person, acts, today = todayStr(), onOpen, onStatus, me }) {
+export function TaskCard({ t, sub = [], person, acts, today = todayStr(), onOpen, onStatus, me }) {
   const late = !['done', 'cancelled'].includes(t.status) && t.due_date < today
   const act = t.activity_id && acts.find((a) => a.id === t.activity_id)
   const mine = me && (t.assignees.includes(me) || t.created_by === me)
+  const subDone = sub.filter((s) => s.status === 'done').length
   return (
     <article className={'tcard' + (late ? ' late' : '') + ' p-' + t.priority}>
       <button className="tc-main" onClick={onOpen}>
@@ -94,6 +100,7 @@ export function TaskCard({ t, person, acts, today = todayStr(), onOpen, onStatus
           <span><Icon n="clock" s={14} />{t.start_date === t.due_date ? fmtDate(t.due_date, false) : `${fmtDate(t.start_date, false)} ← ${fmtDate(t.due_date, false)}`}</span>
           <span className="avs">{t.assignees.slice(0, 4).map((u) => <Avatar key={u} name={person(u)} size={22} />)}{t.assignees.length > 4 && <small>+{t.assignees.length - 4}</small>}</span>
         </div>
+        {sub.length > 0 && <small className={'subchip' + (subDone === sub.length ? ' done' : '')}><Icon n="tasks" s={13} />{subDone}/{sub.length} مهام فرعية</small>}
         {t.progress > 0 && t.status !== 'done' && <div className="mbar"><span style={{ width: `${t.progress}%` }} /></div>}
       </button>
       {onStatus && mine && !t.is_template && (
@@ -114,18 +121,28 @@ function TaskDetail({ t, onClose, onChanged }) {
   const [note, setNote] = useState(t.result_note || '')
   const [prog, setProg] = useState(t.progress)
   const [edit, setEdit] = useState(false)
+  const [addingSub, setAddingSub] = useState(false)
+  const [parent, setParent] = useState(null)
+  const manage = can('tasks.assign') || t.created_by === user.id
   const mine = t.assignees.includes(user.id) || t.created_by === user.id || can('tasks.assign')
   const act = acts.find((a) => a.id === t.activity_id)
+  const K = useAsync(async () => must(await sb.from('tasks').select('*').eq('parent_id', t.id).order('due_date')), [t.id])
+  const subs = K.data || []
+  const rollupProg = t.parent_id ? null : t.progress
+  useEffect(() => { if (t.parent_id) sb.from('tasks').select('id,title').eq('id', t.parent_id).maybeSingle().then(({ data }) => setParent(data)) }, [t.parent_id])
   const upd = async (patch) => { await setStatus(t, patch.status || t.status, patch); onChanged() }
-  const del = async () => { try { must(await sb.from('tasks').delete().eq('id', t.id)); toast('حُذفت المهمة'); onChanged(); onClose() } catch (e) { toast(translateError(e), 'bad') } }
+  const del = async () => { try { must(await sb.from('tasks').delete().eq('id', t.id)); toast(subs.length ? 'حُذفت المهمة ومهامها الفرعية' : 'حُذفت المهمة'); onChanged(); onClose() } catch (e) { toast(translateError(e), 'bad') } }
+  const subStatus = async (s, status) => { try { must(await sb.from('tasks').update({ status, progress: status === 'done' ? 100 : s.progress, completed_at: status === 'done' ? new Date().toISOString() : null, completed_by: status === 'done' ? user.id : null }).eq('id', s.id)); K.reload(); onChanged() } catch (e) { toast(translateError(e), 'bad') } }
   if (edit) return <Modal title="تعديل المهمة" onClose={() => setEdit(false)} wide><TaskForm task={t} onDone={() => { setEdit(false); onChanged() }} onCancel={() => setEdit(false)} /></Modal>
+  if (addingSub) return <Modal title={`مهمة فرعية ضمن: ${t.title}`} onClose={() => setAddingSub(false)} wide><TaskForm preset={{ parent_id: t.id, activity_id: t.activity_id || '', trade_id: t.trade_id ?? '', start_date: t.start_date, due_date: t.due_date }} onDone={() => { setAddingSub(false); K.reload(); onChanged() }} onCancel={() => setAddingSub(false)} /></Modal>
   return (
     <Modal title={t.title} onClose={onClose} footer={mine && !t.is_template && <>
       {t.status !== 'done' && <button className="btn ghost" onClick={() => upd({ status: 'blocked', result_note: note })}>متوقفة (مع السبب)</button>}
-      <button className="btn" onClick={() => upd({ progress: Number(prog), result_note: note, status: t.status === 'todo' ? 'in_progress' : t.status })}>حفظ التقدم</button>
+      {!subs.length && <button className="btn" onClick={() => upd({ progress: Number(prog), result_note: note, status: t.status === 'todo' ? 'in_progress' : t.status })}>حفظ التقدم</button>}
       {t.status !== 'done' && <button className="btn primary" onClick={() => upd({ status: 'done', result_note: note })}><Icon n="check" />تم الإنجاز</button>}
     </>}>
       <div className="td">
+        {parent && <a className="parent-link" href={`#/p/${pid}/tasks?t=${parent.id}`}><Icon n="up" s={14} />ضمن مهمة: {parent.title}</a>}
         <div className="row-a"><Badge tone={TASK_STATUS[t.status].tone}>{TASK_STATUS[t.status].label}</Badge><Badge>{t.is_template ? `متكررة ${PERIOD[t.period]}` : PERIOD[t.period]}</Badge><Badge tone={t.priority === 'normal' ? 'muted' : 'bad'}>أولوية {PRIORITY[t.priority]}</Badge></div>
         {t.description && <p>{t.description}</p>}
         <dl className="kv">
@@ -135,12 +152,40 @@ function TaskDetail({ t, onClose, onChanged }) {
           {act && <div><dt>البند</dt><dd><a href={`#/p/${pid}/schedule?a=${act.id}`}>{act.code} — {act.name}</a></dd></div>}
           {t.completed_at && <div><dt>أُنجزت</dt><dd>{fmtDate(t.completed_at)} — {person(t.completed_by)}</dd></div>}
         </dl>
-        {mine && !t.is_template && <>
+
+        {/* subtasks */}
+        {(subs.length > 0 || manage) && !t.is_template && <div className="subs">
+          <div className="subs-h"><h4>المهام الفرعية {subs.length > 0 && <span className="muted">({subs.filter((s) => s.status === 'done').length}/{subs.length})</span>}</h4>
+            {manage && <button className="btn sm ghost" onClick={() => setAddingSub(true)}><Icon n="plus" s={14} />إضافة فرع</button>}</div>
+          {subs.length > 0 && <div className="mbar big"><span style={{ width: `${rollupProg}%` }} /></div>}
+          <ul className="sublist">
+            {subs.map((s) => {
+              const sLate = !['done', 'cancelled'].includes(s.status) && s.due_date < todayStr()
+              const canS = s.assignees.includes(user.id) || manage
+              return (
+                <li key={s.id} className={'subitem s-' + s.status}>
+                  <button className="si-main" onClick={() => go(`#/p/${pid}/tasks?t=${s.id}`)}>
+                    <Icon n={s.status === 'done' ? 'check' : 'chev'} s={15} />
+                    <span className="si-t"><b>{s.title}</b><small className="muted">{s.assignees.map(person).join('، ') || 'غير مُكلّف'} · {fmtDate(s.due_date, false)}{sLate ? ' · متأخرة' : ''}</small></span>
+                  </button>
+                  <div className="si-a">
+                    <Badge tone={TASK_STATUS[s.status].tone}>{TASK_STATUS[s.status].label}</Badge>
+                    {canS && s.status !== 'done' && <button className="btn sm primary" onClick={() => subStatus(s, 'done')}><Icon n="check" s={13} /></button>}
+                    {canS && s.status === 'done' && <button className="btn sm ghost" onClick={() => subStatus(s, 'in_progress')}>إعادة</button>}
+                  </div>
+                </li>
+              )
+            })}
+          </ul>
+          {subs.length > 0 && <p className="small muted">تقدّم المهمة الأم يُحسب تلقائياً من فروعها.</p>}
+        </div>}
+
+        {mine && !t.is_template && !subs.length && <>
           <Field label={`نسبة التقدم ${prog}%`}><input type="range" min="0" max="100" step="10" value={prog} onChange={(e) => setProg(e.target.value)} /></Field>
           <Field label="ملاحظات التنفيذ / سبب التوقف"><textarea rows={3} value={note} onChange={(e) => setNote(e.target.value)} /></Field>
         </>}
         {!mine && t.result_note && <p className="note">{t.result_note}</p>}
-        {(can('tasks.assign') || t.created_by === user.id) && <div className="row-a"><button className="btn ghost sm" onClick={() => setEdit(true)}><Icon n="edit" s={16} />تعديل</button><button className="btn ghost sm danger-t" onClick={del}><Icon n="trash" s={16} />حذف</button></div>}
+        {manage && <div className="row-a"><button className="btn ghost sm" onClick={() => setEdit(true)}><Icon n="edit" s={16} />تعديل</button><button className="btn ghost sm danger-t" onClick={del}><Icon n="trash" s={16} />حذف</button></div>}
       </div>
     </Modal>
   )
@@ -177,6 +222,7 @@ export function TaskForm({ task, preset = {}, onDone, onCancel }) {
       const row = {
         project_id: pid, title: f.title.trim(), description: f.description || null, period: f.period, is_template: !!f.is_template,
         assignees: f.assignees, team_id: f.team_id || null, trade_id: f.trade_id === '' ? null : Number(f.trade_id), activity_id: f.activity_id || null,
+        parent_id: f.parent_id || null,
         priority: f.priority, start_date: f.start_date, due_date: f.is_template ? f.start_date : f.due_date,
       }
       if (task) must(await sb.from('tasks').update(row).eq('id', task.id))
@@ -196,8 +242,8 @@ export function TaskForm({ task, preset = {}, onDone, onCancel }) {
     <form className="form-grid" onSubmit={save}>
       <Field label="عنوان المهمة" wide><input value={f.title} onChange={(e) => set('title', e.target.value)} autoFocus /></Field>
       <Field label="التفاصيل / المطلوب تسليمه" wide><textarea rows={2} value={f.description || ''} onChange={(e) => set('description', e.target.value)} /></Field>
-      <Field label="نوع المهمة"><select value={f.period} onChange={(e) => onPeriod(e.target.value)}>{Object.entries(PERIOD).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></Field>
-      {f.period !== 'once' && !task?.template_id && (
+      {!f.parent_id && <Field label="نوع المهمة"><select value={f.period} onChange={(e) => onPeriod(e.target.value)}>{Object.entries(PERIOD).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></Field>}
+      {!f.parent_id && f.period !== 'once' && !task?.template_id && (
         <label className="check"><input type="checkbox" checked={!!f.is_template} onChange={(e) => set('is_template', e.target.checked)} /><span>تتكرر تلقائياً كل {f.period === 'daily' ? 'يوم عمل' : f.period === 'weekly' ? 'أسبوع (الأحد–الخميس)' : 'شهر'}</span></label>
       )}
       <Field label="الأولوية"><select value={f.priority} onChange={(e) => set('priority', e.target.value)}>{Object.entries(PRIORITY).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></Field>
