@@ -505,3 +505,7 @@ main { flex: 1 }
 .users-tbl th { background: var(--panel2); color: var(--ink); font-weight: 700 }
 .users-tbl tr.off td { opacity: .6 }
 .tbl-wrap { overflow-x: auto }
+.prefs td:not(:first-child), .prefs th:not(:first-child) { text-align: center; width: 110px }
+.prefs tr.grp td { background: var(--panel2); font-size: 13px }
+.prefs .row-a.sm { justify-content: center; gap: 0; font-size: 12px; font-weight: 500 }
+.prefs .link { padding: 2px 6px; font-size: 12px }

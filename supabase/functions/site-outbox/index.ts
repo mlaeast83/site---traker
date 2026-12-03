@@ -9,6 +9,10 @@ const json = (b: unknown, s = 200) => new Response(JSON.stringify(b), { status: 
 const esc = (s: unknown) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]!));
 const tripoli = () => new Date(new Date().toLocaleString("en-US", { timeZone: "Africa/Tripoli" }));
 const ymd = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+// default channel per alert kind (each person can override in the app: profiles.notify_prefs)
+const WA_DEFAULT = new Set(["overdue", "task_overdue", "report_missing", "revision_pending", "task_blocked"]);
+const wantEmail = (p: any, kind: string) => (p?.notify_prefs?.email?.[kind] ?? true) !== false;
+const wantWa = (p: any, kind: string, sev: string) => p?.notify_prefs?.whatsapp?.[kind] ?? (WA_DEFAULT.has(kind) || sev === "danger");
 const SEV: Record<string, [string, string]> = { danger: ["#dc2626", "عاجل"], warning: ["#d97706", "تنبيه"], success: ["#15803d", "تم"], info: ["#0f766e", "إشعار"] };
 
 function link(n: { link?: string | null; project_id?: string | null }) {
@@ -25,7 +29,7 @@ function shell(title: string, intro: string, body: string) {
 <div style="background:#fff;border-radius:0 0 14px 14px;padding:18px 22px;border:1px solid #dfe5e1;border-top:0">
 <p style="margin:0 0 14px;font-size:15px">${intro}</p>${body}
 <p style="margin:18px 0 0"><a href="${APP_URL}" style="display:inline-block;background:#0f766e;color:#fff;text-decoration:none;padding:10px 18px;border-radius:10px;font-weight:bold">فتح التطبيق</a></p>
-<p style="font-size:12px;color:#6b7c77;margin-top:16px">رسالة آلية من نظام متابعة التنفيذ. يمكنك إيقاف رسائل البريد من صفحة الإشعارات في التطبيق.</p></div></div></body></html>`;
+<p style="font-size:12px;color:#6b7c77;margin-top:16px">رسالة آلية من نظام متابعة التنفيذ. يمكنك اختيار ما يصلك أو إيقافه من صفحة الإشعارات في التطبيق.</p></div></div></body></html>`;
 }
 
 Deno.serve(async (req) => {
@@ -51,7 +55,7 @@ Deno.serve(async (req) => {
   await db.rpc("run_checks_if_stale");
 
   // 2) people + emails
-  const { data: profiles } = await db.from("profiles").select("id, full_name, whatsapp, phone, is_super, active, notify_email, notify_whatsapp");
+  const { data: profiles } = await db.from("profiles").select("id, full_name, whatsapp, phone, is_super, active, notify_email, notify_whatsapp, notify_prefs");
   const emails = new Map<string, string>();
   for (let page = 1; page < 20; page++) {
     const { data } = await admin.auth.admin.listUsers({ page, perPage: 200 });
@@ -69,11 +73,12 @@ Deno.serve(async (req) => {
 
   const out: { to: string; subject: string; html: string; kind: string }[] = [];
   const sentIds: number[] = [];
-  for (const [uid, list] of byUser) {
-    sentIds.push(...list.map((n) => n.id)); // marked even when the person opted out, so they are not re-processed
+  for (const [uid, all] of byUser) {
+    sentIds.push(...all.map((n) => n.id)); // marked even when the person opted out, so they are not re-processed
     const p = profiles?.find((x) => x.id === uid);
     const to = emails.get(uid);
-    if (!p || !p.active || !p.notify_email || !to) continue;
+    const list = all.filter((n) => wantEmail(p, n.kind));
+    if (!p || !p.active || !p.notify_email || !to || !list.length) continue;
     const urgent = list.filter((n) => n.severity === "danger").length;
     const rows = list.sort((a, b) => ["danger", "warning", "info", "success"].indexOf(a.severity) - ["danger", "warning", "info", "success"].indexOf(b.severity))
       .map((n) => { const [c, l] = SEV[n.severity] || SEV.info; return `<tr><td style="padding:10px 0;border-bottom:1px solid #eef1ed"><span style="display:inline-block;background:${c};color:#fff;border-radius:99px;padding:1px 9px;font-size:11px">${l}</span> <span style="font-size:12px;color:#6b7c77">${esc(pname(n.project_id))}</span><br><a href="${link(n)}" style="color:#10231f;font-weight:bold;text-decoration:none">${esc(n.title)}</a>${n.body ? `<br><span style="font-size:13px;color:#3d4f4a">${esc(n.body)}</span>` : ""}</td></tr>`; }).join("");
@@ -86,11 +91,11 @@ Deno.serve(async (req) => {
 
   // 4) WhatsApp text for super admins: urgent items not yet sent on WhatsApp
   const supers = (profiles || []).filter((p) => p.is_super && p.active && p.notify_whatsapp).map((p) => p.id);
-  const { data: wa } = await db.from("notifications").select("*").is("sent_whatsapp_at", null).eq("severity", "danger").gte("created_at", since).in("user_id", supers.length ? supers : ["00000000-0000-0000-0000-000000000000"]).order("id");
+  const { data: wa } = await db.from("notifications").select("*").is("sent_whatsapp_at", null).gte("created_at", since).in("user_id", supers.length ? supers : ["00000000-0000-0000-0000-000000000000"]).order("id");
   const seen = new Set<string>();
-  const waItems = (wa || []).filter((n) => { const k = n.title; if (seen.has(k)) return false; seen.add(k); return true; });
+  const waItems = (wa || []).filter((n) => { const p = profiles?.find((x) => x.id === n.user_id); if (!wantWa(p, n.kind, n.severity)) return false; const k = n.title; if (seen.has(k)) return false; seen.add(k); return true; });
   const whatsapp_text = waItems.length
-    ? `🔴 متابعة التنفيذ — ${waItems.length} تنبيه عاجل\n\n` + waItems.slice(0, 12).map((n) => `• [${pname(n.project_id)}] ${n.title}${n.body ? ` — ${n.body}` : ""}`).join("\n") + (waItems.length > 12 ? `\n… و${waItems.length - 12} أخرى` : "") + `\n\n${APP_URL}`
+    ? `🔴 متابعة التنفيذ — ${waItems.length} تنبيه\n\n` + waItems.slice(0, 12).map((n) => `• [${pname(n.project_id)}] ${n.title}${n.body ? ` — ${n.body}` : ""}`).join("\n") + (waItems.length > 12 ? `\n… و${waItems.length - 12} أخرى` : "") + `\n\n${APP_URL}`
     : "";
 
   // 5) weekly report: Thursday from 15:00 Tripoli, once per week
@@ -119,7 +124,7 @@ Deno.serve(async (req) => {
          <p style="margin-top:14px"><a href="${APP_URL}#/p/${pr.id}/weekly" style="color:#0f766e;font-weight:bold">التقرير الأسبوعي الكامل للطباعة / PDF ←</a></p>`);
       for (const uid of recips) {
         const to = emails.get(uid); const p = profiles?.find((x) => x.id === uid);
-        if (to && p?.active && p.notify_email) out.push({ kind: "weekly", to, subject: `التقرير الأسبوعي — ${pr.code} — ${wk}`, html });
+        if (to && p?.active && p.notify_email && wantEmail(p, "weekly_report")) out.push({ kind: "weekly", to, subject: `التقرير الأسبوعي — ${pr.code} — ${wk}`, html });
       }
     }
   }
@@ -132,7 +137,7 @@ Deno.serve(async (req) => {
     if (!hookRow?.value) return json({ error: "zapier hook not configured" }, 500);
     const titles = waItems.map((n) => `[${pname(n.project_id)}] ${n.title}`);
     let wa_name = "";
-    if (waItems.length) { wa_name = `🔴 ${waItems.length} تنبيه عاجل: `; for (const t of titles) { if ((wa_name + t).length > 280) { wa_name += "…"; break; } wa_name += t + " • "; } }
+    if (waItems.length) { wa_name = `🔴 ${waItems.length} تنبيه: `; for (const t of titles) { if ((wa_name + t).length > 280) { wa_name += "…"; break; } wa_name += t + " • "; } }
     const r = await fetch(hookRow.value, { method: "POST", headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ emails_json: JSON.stringify(out), email_count: out.length, wa_name, wa_link: APP_URL }) });
     if (!r.ok) return json({ error: `zapier hook returned ${r.status}` }, 502);
@@ -146,6 +151,6 @@ Deno.serve(async (req) => {
     if (waItems.length || (wa || []).length) await db.from("notifications").update({ sent_whatsapp_at: ts }).in("id", (wa || []).map((n) => n.id));
     if (weeklyDue) await db.from("audit_log").insert({ action: "weekly_email", entity: "report", entity_id: wk, details: { count: out.filter((o) => o.kind === "weekly").length } });
   }
-  if (push) return json({ ok: true, emails: out.length, whatsapp: !!whatsapp_text, dry_run: dry });
+  if (push) return json({ ok: true, emails: out.length, whatsapp: !!whatsapp_text, whatsapp_items: waItems.length, dry_run: dry });
   return json({ emails: out, email_count: out.length, whatsapp_text, has_whatsapp: !!whatsapp_text, dry_run: dry });
 });
