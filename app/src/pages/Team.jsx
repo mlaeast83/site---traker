@@ -298,6 +298,12 @@ function UserForm({ u, self, onClose, onDone }) {
     } catch (e) { toast(translateError(e), 'bad') } finally { setBusy(false) }
   }
   const status = async (patch, msg) => { try { await callAdmin({ action: 'set_status', user_id: u.id, ...patch }); toast(msg); onDone() } catch (e) { toast(translateError(e), 'bad') } }
+  const offboard = async (ban) => {
+    if (!confirm(ban
+      ? `فصل ${u.full_name} وحظره من كل الأنظمة نهائياً؟\n\nسيفقد الدخول فوراً، وتُمحى نسخة التطبيق من جهازه. كل ما أدخله من بيانات يبقى محفوظاً في النظام.`
+      : `فصل ${u.full_name} من التطبيق؟\n\nسيفقد الدخول فوراً، وتُمحى نسخة التطبيق من جهازه وتُزال عضويّته من المشاريع. كل ما أدخله من بيانات يبقى محفوظاً في النظام.`)) return
+    try { await callAdmin({ action: 'offboard_user', user_id: u.id, ban }); toast('فُصل الموظف — بياناته محفوظة'); onDone() } catch (e) { toast(translateError(e), 'bad') }
+  }
   return (
     <Modal title={`تعديل حساب ${u.full_name}`} onClose={onClose} wide footer={<>
       <button className="btn ghost" onClick={onClose}>إلغاء</button><button className="btn primary" disabled={busy} onClick={save}>حفظ</button></>}>
@@ -311,7 +317,15 @@ function UserForm({ u, self, onClose, onDone }) {
         {!self && <div className="wide sub-sec"><h4>حالة الحساب</h4><div className="row-a">
           <button className="btn ghost" onClick={() => status({ active: u.active === false }, u.active === false ? 'أُعيد تفعيل الحساب' : 'أُوقف الحساب')}>{u.active === false ? 'إعادة التفعيل' : 'إيقاف الحساب'}</button>
           <button className="btn ghost" onClick={() => status({ is_super: !u.is_super }, u.is_super ? 'سُحبت الصلاحيات المطلقة' : 'مُنحت الصلاحيات المطلقة')}>{u.is_super ? 'سحب الصلاحيات المطلقة' : 'منح صلاحيات مطلقة'}</button>
-        </div></div>}
+        </div>
+        {!u.is_super && <div className="offboard-box">
+          <h4>فصل الموظف</h4>
+          <p className="small muted">يفقد الدخول فوراً، وتُمحى نسخة التطبيق من جهازه، وتبقى كل بياناته محفوظة في النظام. لحذف بيانات بعينها استخدم شاشة البند نفسه.</p>
+          <div className="row-a">
+            <button className="btn ghost danger-t" onClick={() => offboard(false)}>فصل من التطبيق</button>
+            <button className="btn ghost danger-t" onClick={() => offboard(true)}>فصل وحظر تام</button>
+          </div>
+        </div>}</div>}
       </div>
     </Modal>
   )

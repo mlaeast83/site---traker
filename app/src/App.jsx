@@ -14,6 +14,28 @@ import { Team } from './pages/Team'
 import { Notifications } from './pages/Notifications'
 import { MyWork } from './pages/MyWork'
 import { InstallButton } from './components/Install'
+import { wipeLocal } from './lib/util'
+
+function Revoked() {
+  useEffect(() => { wipeLocal() }, [])
+  return (
+    <div className="boot">
+      <div className="card" style={{ maxWidth: 440, textAlign: 'center', padding: '28px 24px' }}>
+        <Icon n="shield" s={38} />
+        <h2 style={{ margin: '12px 0 8px' }}>تم إيقاف وصولك</h2>
+        <p style={{ color: 'var(--muted)', lineHeight: 1.7 }}>
+          أُوقف حسابك في تطبيق متابعة التنفيذ ومُحيت نسخة التطبيق من هذا الجهاز.
+          كل ما أدخلته محفوظ لدى الشركة. للاستفسار تواصل مع الإدارة.
+        </p>
+        <button className="btn primary" style={{ margintop: 8 }} onClick={async () => {
+          try { await sb.auth.signOut() } catch { /* ignore */ }
+          try { localStorage.clear() } catch { /* ignore */ }
+          location.reload()
+        }}>تسجيل الخروج</button>
+      </div>
+    </div>
+  )
+}
 
 export default function App() {
   return <AppProvider><Gate /></AppProvider>
@@ -24,6 +46,7 @@ function Gate() {
   if (session === undefined) return <div className="boot"><Loading /></div>
   if (!session) return <Login />
   if (profile === null) return <div className="boot"><Loading /></div>
+  if (profile && profile.active === false) return <Revoked />
   if (profile === false || !profile.full_name) return <Onboard />
   return <Shell />
 }

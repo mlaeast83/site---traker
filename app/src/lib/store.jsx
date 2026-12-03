@@ -75,6 +75,16 @@ export function AppProvider({ children }) {
 
   useEffect(() => { loadBase() }, [loadBase])
 
+  // live offboarding: if this account is deactivated while in use, kick it within ~45s
+  useEffect(() => {
+    if (!session) return
+    const t = setInterval(async () => {
+      const { data } = await sb.from('profiles').select('active').eq('id', session.user.id).maybeSingle()
+      if (data && data.active === false) setProfile((p) => (p && typeof p === 'object' ? { ...p, active: false } : p))
+    }, 45000)
+    return () => clearInterval(t)
+  }, [session])
+
   // unread notifications + browser notifications for fresh ones
   const pollNotifs = useCallback(async () => {
     if (!session) return

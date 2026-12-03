@@ -119,6 +119,27 @@ Deno.serve(async (req) => {
       if (typeof is_super === "boolean") patch.is_super = is_super;
       const { error } = await db.from("profiles").update(patch).eq("id", user_id);
       if (error) return json({ error: error.message }, 400);
+      if (active === true) { try { await admin.auth.admin.updateUserById(user_id, { ban_duration: "none" }); } catch (_e) { /* ignore */ } }
+      return json({ ok: true });
+    }
+
+    if (action === "offboard_user") {
+      const { user_id, project_id, ban } = body;
+      if (user_id === callerId) return json({ error: "لا يمكنك فصل نفسك" }, 400);
+      if (!isSuper) {
+        if (!(await canManage(project_id))) return json({ error: "ليست لديك صلاحية" }, 403);
+        const { data: tp } = await db.from("profiles").select("is_super").eq("id", user_id).maybeSingle();
+        if (tp?.is_super) return json({ error: "لا يمكنك فصل صاحب صلاحيات مطلقة" }, 403);
+        if (await targetIsManager(project_id, user_id)) return json({ error: "لا يمكنك فصل مدير آخر — يتولّاه صاحب صلاحيات مطلقة" }, 403);
+      }
+      // lock the account out of the site tracker immediately — every table's RLS gates on profiles.active
+      const { error: e1 } = await db.from("profiles").update({ active: false }).eq("id", user_id);
+      if (e1) return json({ error: e1.message }, 400);
+      // remove project memberships; the person's entered data stays (restricted FKs preserve it)
+      await db.from("project_members").delete().eq("user_id", user_id);
+      // optional full lockout across every system that shares this login (use only for a complete company exit)
+      if (ban === true) { try { await admin.auth.admin.updateUserById(user_id, { ban_duration: "876000h" }); } catch (_e) { /* ignore */ } }
+      await db.from("audit_log").insert({ project_id: project_id || null, actor: callerId, action: "offboard_user", entity: "user", entity_id: user_id, details: { ban: !!ban } });
       return json({ ok: true });
     }
 

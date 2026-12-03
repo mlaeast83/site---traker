@@ -155,6 +155,13 @@ export const queue = {
 }
 export const isOffline = (e) => !navigator.onLine || /Failed to fetch|NetworkError|Load failed|تعذّر الاتصال/i.test(e?.message || '')
 
+// ---------- revoke: wipe the app's data/caches from this device ----------
+export async function wipeLocal() {
+  try { queue.set([]); localStorage.removeItem(QKEY) } catch { /* ignore */ }
+  try { const ks = await caches?.keys?.(); if (ks) await Promise.all(ks.map((k) => caches.delete(k))) } catch { /* ignore */ }
+  try { const rs = await navigator.serviceWorker?.getRegistrations?.(); if (rs) await Promise.all(rs.map((r) => r.unregister())) } catch { /* ignore */ }
+}
+
 export const csvEscape = (v) => { const s = v == null ? '' : String(v); return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s }
 export function downloadCsv(name, rows) {
   const blob = new Blob(['﻿' + rows.map((r) => r.map(csvEscape).join(',')).join('\n')], { type: 'text/csv;charset=utf-8' })

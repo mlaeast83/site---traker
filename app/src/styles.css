@@ -509,3 +509,6 @@ main { flex: 1 }
 .prefs tr.grp td { background: var(--panel2); font-size: 13px }
 .prefs .row-a.sm { justify-content: center; gap: 0; font-size: 12px; font-weight: 500 }
 .prefs .link { padding: 2px 6px; font-size: 12px }
+.offboard-box { margin-top: 14px; padding: 14px; border: 1px solid #f1c7c0; background: #fdf4f2; border-radius: 12px }
+.offboard-box h4 { margin: 0 0 4px; color: var(--bad) }
+.offboard-box p { margin: 0 0 10px }
