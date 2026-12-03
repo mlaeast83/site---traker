@@ -1,0 +1,3 @@
+-- 008: the outbox edge function reads config from site.app_settings (exposed schema, super-only RLS,
+-- service role bypasses). Ensure the keys it needs live there. Values are set at runtime, not in VCS.
+-- (zapier_hook_url, push_token, last_push) — kept out of the public repo on purpose.

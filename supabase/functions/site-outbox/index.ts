@@ -2,6 +2,7 @@
 // Called hourly by Zapier with header `x-outbox-key` (secret kept in Supabase secrets + the Zapier connection).
 // Returns ready-to-send emails (one digest per person) and one WhatsApp text for super admins,
 // then marks the included notifications as sent. On Thursdays at 15:00 Tripoli it also adds the weekly report emails.
+// push mode (keyless, used by the hourly timer) is rate-limited to once/120s so a leaked URL cannot be used to hammer the send path.
 import { createClient } from "jsr:@supabase/supabase-js@2";
 
 const APP_URL = "https://mlaeast83.github.io/site---traker/";
@@ -43,13 +44,20 @@ Deno.serve(async (req) => {
   // owner's private Zapier hook and answers with counts. Every other mode returns content and needs the key.
   const push = body?.mode === "push";
   if (!push && !authed) return json({ error: "unauthorized" }, 401);
-  if (push) {
-    const h = tripoli().getHours();
-    if ((h < 7 || h > 20) && !(authed && body?.force)) return json({ skipped: "outside working hours" });
-  }
   const admin = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, { auth: { persistSession: false } });
   const db = admin.schema("site");
   const dry = body?.dry_run === true;
+
+  if (push) {
+    const h = tripoli().getHours();
+    if ((h < 7 || h > 20) && !(authed && body?.force)) return json({ skipped: "outside working hours" });
+    // abuse guard: at most one real push per 120s, so a leaked URL cannot be used to hammer the send path
+    if (!dry && !(authed && body?.force)) {
+      const { data: lpRow } = await db.from("app_settings").select("value").eq("key", "last_push").maybeSingle();
+      const last = lpRow?.value ? Date.parse(lpRow.value) : 0;
+      if (Date.now() - last < 120000) return json({ skipped: "rate-limited" });
+    }
+  }
 
   // 1) refresh the alert engine first (rate-limited inside the database)
   await db.rpc("run_checks_if_stale");
@@ -150,6 +158,7 @@ Deno.serve(async (req) => {
     for (let i = 0; i < sentIds.length; i += 500) await db.from("notifications").update({ sent_email_at: ts }).in("id", sentIds.slice(i, i + 500));
     if (waItems.length || (wa || []).length) await db.from("notifications").update({ sent_whatsapp_at: ts }).in("id", (wa || []).map((n) => n.id));
     if (weeklyDue) await db.from("audit_log").insert({ action: "weekly_email", entity: "report", entity_id: wk, details: { count: out.filter((o) => o.kind === "weekly").length } });
+    if (push && pushed) await db.from("app_settings").upsert({ key: "last_push", value: new Date().toISOString() }, { onConflict: "key" });
   }
   if (push) return json({ ok: true, emails: out.length, whatsapp: !!whatsapp_text, whatsapp_items: waItems.length, dry_run: dry });
   return json({ emails: out, email_count: out.length, whatsapp_text, has_whatsapp: !!whatsapp_text, dry_run: dry });

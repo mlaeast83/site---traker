@@ -38,6 +38,14 @@ Deno.serve(async (req) => {
       return !!rp;
     };
 
+    // a non-super manager may not act on another manager (prevents manager-vs-manager account takeover)
+    const targetIsManager = async (projectId: string, userId: string) => {
+      const { data: m } = await db.from("project_members").select("role").eq("project_id", projectId).eq("user_id", userId).maybeSingle();
+      if (!m) return false;
+      const { data: rp } = await db.from("role_permissions").select("perm").eq("role", m.role).eq("perm", "members.manage").maybeSingle();
+      return !!rp;
+    };
+
     const body = await req.json();
     const action = body.action as string;
 
@@ -95,6 +103,7 @@ Deno.serve(async (req) => {
         if (!tm) return json({ error: "المستخدم ليس عضواً في هذا المشروع" }, 403);
         const { data: tp } = await db.from("profiles").select("is_super").eq("id", user_id).maybeSingle();
         if (tp?.is_super) return json({ error: "لا يمكن تغيير كلمة مرور صاحب صلاحيات مطلقة" }, 403);
+        if (await targetIsManager(project_id, user_id)) return json({ error: "لا يمكنك تغيير كلمة مرور مدير آخر — يتولّاها صاحب صلاحيات مطلقة" }, 403);
       }
       const { error } = await admin.auth.admin.updateUserById(user_id, { password });
       if (error) return json({ error: error.message }, 400);
@@ -133,6 +142,7 @@ Deno.serve(async (req) => {
         const { data: tm } = await db.from("project_members").select("user_id").eq("project_id", project_id).eq("user_id", user_id).maybeSingle();
         const { data: tp } = await db.from("profiles").select("is_super").eq("id", user_id).maybeSingle();
         if (!tm || tp?.is_super) return json({ error: "لا يمكنك تعديل هذا المستخدم" }, 403);
+        if (await targetIsManager(project_id, user_id)) return json({ error: "لا يمكنك تعديل مدير آخر — يتولّاه صاحب صلاحيات مطلقة" }, 403);
       }
       const authPatch: Record<string, unknown> = {};
       if (email) { authPatch.email = String(email).trim().toLowerCase(); authPatch.email_confirm = true; }
