@@ -3,6 +3,7 @@ import { Icon, Modal } from './ui'
 import { toast } from '../lib/store'
 
 export const APP_LINK = 'https://mlaeast83.github.io/site---traker/'
+export const INSTALL_LINK = APP_LINK + 'install.html'
 const isStandalone = () => matchMedia('(display-mode: standalone)').matches || navigator.standalone === true
 const isIOS = () => /iphone|ipad|ipod/i.test(navigator.userAgent)
 
@@ -56,10 +57,11 @@ export function inviteText({ name, email, password, role } = {}) {
   return [
     name ? `مرحباً ${name}،` : 'مرحباً،',
     'تمت إضافتك إلى تطبيق «متابعة التنفيذ» — شغف للإعمار' + (role ? ` بدور: ${role}` : '') + '.',
-    `الرابط: ${APP_LINK}`,
-    email ? `البريد (اسم الدخول): ${email}` : null,
-    password ? `كلمة المرور المؤقتة: ${password}` : null,
-    'افتح الرابط من Chrome (أندرويد) أو Safari (آيفون) ثم اختر «تثبيت التطبيق / إضافة إلى الشاشة الرئيسية» ليصبح تطبيقاً على هاتفك.',
+    '① لتثبيت التطبيق على هاتفك، افتح هذا الرابط وستظهر لك زر «تثبيت الآن» (خطوة واحدة):',
+    INSTALL_LINK,
+    email ? `② اسم الدخول: ${email}` : null,
+    password ? `③ كلمة المرور المؤقتة: ${password}` : null,
+    'افتح الرابط من المتصفح مباشرة؛ الصفحة ترشدك خطوة بخطوة حسب نوع هاتفك.',
   ].filter(Boolean).join('\n')
 }
 

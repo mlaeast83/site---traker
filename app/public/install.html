@@ -1,0 +1,156 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<title>تثبيت تطبيق متابعة التنفيذ — شغف للإعمار</title>
+<meta name="theme-color" content="#0d2b27" />
+<link rel="apple-touch-icon" href="apple-touch-icon.png" />
+<link rel="manifest" href="manifest.webmanifest" />
+<script>
+  // Capture the install event as early as possible (Android/Chrome).
+  window.__ip = null;
+  addEventListener('beforeinstallprompt', function (e) { e.preventDefault(); window.__ip = e; try { render(); } catch (x) {} });
+  addEventListener('appinstalled', function () { window.__ip = null; try { render(); } catch (x) {} });
+</script>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800&display=swap');
+  :root{ --ink:#0d2b27; --teal:#0f766e; --teal2:#0b5c55; --bg:#eef1ed; --card:#fff; --mut:#5b6b64; --line:#dfe6e1 }
+  *{ box-sizing:border-box; -webkit-tap-highlight-color:transparent }
+  html,body{ margin:0 }
+  body{ font-family:Cairo,system-ui,'Segoe UI',Tahoma,sans-serif; background:
+      radial-gradient(1200px 500px at 50% -10%, #12352f 0%, var(--ink) 55%) no-repeat;
+      min-height:100dvh; color:#0b1f1c; display:flex; flex-direction:column; align-items:center;
+      padding:22px 16px calc(22px + env(safe-area-inset-bottom)); gap:18px }
+  .brand{ display:flex; flex-direction:column; align-items:center; gap:12px; color:#eaf3ef; text-align:center; margin-top:8px }
+  .brand img{ width:92px; height:92px; border-radius:22px; box-shadow:0 10px 34px rgba(0,0,0,.4) }
+  .brand h1{ font-size:20px; font-weight:800; margin:0 }
+  .brand p{ font-size:13.5px; margin:0; color:#9fc3ba; font-weight:600 }
+  .card{ background:var(--card); width:100%; max-width:440px; border-radius:20px; padding:20px;
+      box-shadow:0 18px 50px rgba(0,0,0,.28); display:flex; flex-direction:column; gap:14px }
+  .step{ display:flex; gap:12px; align-items:flex-start }
+  .num{ flex:none; width:30px; height:30px; border-radius:50%; background:var(--teal); color:#fff;
+      font-weight:800; display:grid; place-items:center; font-size:15px }
+  .step b{ font-size:15.5px } .step span{ display:block; color:var(--mut); font-size:13px; margin-top:2px; font-weight:600 }
+  .shareglyph{ display:inline-flex; vertical-align:middle; margin:0 3px }
+  .big{ width:100%; border:0; border-radius:15px; padding:16px; font-family:inherit; font-weight:800;
+      font-size:17px; display:flex; align-items:center; justify-content:center; gap:9px; cursor:pointer;
+      background:linear-gradient(180deg,var(--teal),var(--teal2)); color:#fff; box-shadow:0 10px 24px rgba(15,118,110,.4) }
+  .big.alt{ background:#fff; color:var(--teal2); border:1.6px solid var(--teal) ; box-shadow:none }
+  .hint{ font-size:12.5px; color:var(--mut); text-align:center; font-weight:600; line-height:1.7 }
+  .ok{ background:#e7f6ef; color:#0b6b43; border-radius:12px; padding:12px; text-align:center; font-weight:700; font-size:14px }
+  .qr{ display:flex; flex-direction:column; align-items:center; gap:10px; color:#cfe4dd; text-align:center }
+  .qr img{ width:168px; height:168px; background:#fff; border-radius:16px; padding:10px }
+  .qr small{ font-size:12.5px; color:#9fc3ba; font-weight:700 }
+  .foot{ color:#8fb3aa; font-size:11.5px; text-align:center; max-width:440px; line-height:1.8 }
+  h2.t{ margin:0; font-size:17px; font-weight:800; color:var(--ink) }
+  svg{ display:block }
+</style>
+</head>
+<body>
+  <div class="brand">
+    <img src="icon-192.png" alt="شعار التطبيق" />
+    <h1>متابعة التنفيذ</h1>
+    <p>شغف للإعمار · تطبيق متابعة الموقع</p>
+  </div>
+
+  <div class="card" id="card"><div class="hint">جارٍ التحضير…</div></div>
+
+  <div class="qr" id="qr">
+    <img src="install-qr.png" alt="رمز الرابط" />
+    <small>أو امسح هذا الرمز بكاميرا هاتفك لفتح الصفحة مباشرة</small>
+  </div>
+
+  <div class="foot">بعد التثبيت يفتح كتطبيق مستقل بأيقونته على الشاشة الرئيسية، بدون شريط المتصفح، ويعمل حتى مع ضعف الشبكة في الموقع.</div>
+
+<script>
+  var APP = './';
+  var INSTALL_URL = 'mlaeast83.github.io/site---traker/install.html';
+  var ua = navigator.userAgent || '';
+  var isIOS = /iphone|ipad|ipod/i.test(ua) || (/Macintosh/.test(ua) && 'ontouchend' in document);
+  var isAndroid = /android/i.test(ua);
+  var standalone = matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+  // In-app / embedded browser (WhatsApp, Facebook, Instagram, …) — install is NOT offered there.
+  var inApp = /\bwv\b/.test(ua) || /FBAN|FBAV|Instagram|Line\/|Twitter|Snapchat|WhatsApp/i.test(ua)
+            || (isAndroid && /Version\/\d/.test(ua));
+  var shareSVG = '<svg class="shareglyph" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#0f766e" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 15V3"/><path d="m8 7 4-4 4 4"/><path d="M4 12v7a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-7"/></svg>';
+  var plus = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#0f766e" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>';
+  var dl = '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12"/><path d="m7 11 5 5 5-5"/><path d="M5 21h14"/></svg>';
+
+  function el(html){ var d=document.createElement('div'); d.innerHTML=html.trim(); return d.firstChild; }
+  function card(){ return document.getElementById('card'); }
+
+  function openInChrome(){
+    // Reopen THIS page in Chrome (Android) so the native install prompt becomes available.
+    var intent = 'intent://' + INSTALL_URL + '#Intent;scheme=https;package=com.android.chrome;end';
+    location.href = intent;
+    setTimeout(function(){ try{ location.href='https://'+INSTALL_URL; }catch(e){} }, 1200);
+  }
+
+  async function doInstall(btn){
+    var p = window.__ip;
+    if (p){
+      p.prompt();
+      var r = await p.userChoice.catch(function(){ return null; });
+      window.__ip = null;
+      if (r && r.outcome === 'accepted'){ render(); }
+      else { render(); }
+      return;
+    }
+    // Prompt not ready yet in this browser → menu fallback.
+    card().appendChild(el('<div class="hint">إن لم تظهر نافذة التثبيت: افتح قائمة المتصفح ⋮ في الأعلى ثم اختر <b>«تثبيت التطبيق»</b> أو <b>«إضافة إلى الشاشة الرئيسية»</b>.</div>'));
+  }
+
+  function render(){
+    var c = card(); c.innerHTML = '';
+    var qr = document.getElementById('qr');
+
+    if (standalone){
+      c.appendChild(el('<div class="ok">✓ التطبيق مثبّت على جهازك</div>'));
+      var o = el('<button class="big">فتح التطبيق الآن</button>'); o.onclick=function(){ location.href=APP; };
+      c.appendChild(o); if(qr) qr.style.display='none'; return;
+    }
+
+    // ANDROID inside WhatsApp/other in-app browser → one tap to Chrome.
+    if (isAndroid && inApp && !window.__ip){
+      c.appendChild(el('<h2 class="t">خطوة واحدة فقط</h2>'));
+      c.appendChild(el('<div class="hint">أنت تفتح الرابط داخل تطبيق آخر. اضغط الزر ليفتح في متصفّح <b>Chrome</b>، وسيظهر زر التثبيت تلقائياً.</div>'));
+      var b = el('<button class="big">'+dl+'افتح في Chrome وثبّت</button>'); b.onclick=openInChrome; c.appendChild(b);
+      c.appendChild(el('<div class="hint">أو افتح قائمة ⋮ في الأعلى واختر «فتح في Chrome».</div>'));
+      return;
+    }
+
+    // ANDROID / desktop Chrome → native one-tap install.
+    if (isAndroid || (!isIOS && !inApp)){
+      c.appendChild(el('<h2 class="t">ثبّت التطبيق بنقرة</h2>'));
+      var ib = el('<button class="big">'+dl+'تثبيت الآن</button>'); ib.onclick=function(){ doInstall(ib); };
+      c.appendChild(ib);
+      var op = el('<button class="big alt">فتح بدون تثبيت</button>'); op.onclick=function(){ location.href=APP; };
+      c.appendChild(op);
+      if (!window.__ip) c.appendChild(el('<div class="hint">إن لم يبدأ التثبيت فوراً، أعد المحاولة بعد ثانية، أو من قائمة ⋮ اختر «تثبيت التطبيق».</div>'));
+      return;
+    }
+
+    // iOS
+    if (isIOS){
+      if (inApp){
+        c.appendChild(el('<h2 class="t">افتح في Safari أولاً</h2>'));
+        c.appendChild(el('<div class="hint">أنت داخل متصفّح تطبيق آخر. اضغط زر المشاركة '+shareSVG+' أو زر «…» بالأسفل، ثم اختر <b>«فتح في Safari»</b> — ثم تابع الخطوتين.</div>'));
+      } else {
+        c.appendChild(el('<h2 class="t">خطوتان على الآيفون</h2>'));
+      }
+      c.appendChild(el('<div class="step"><div class="num">1</div><div><b>اضغط زر المشاركة '+shareSVG+'</b><span>المربّع مع السهم للأعلى، أسفل شاشة Safari.</span></div></div>'));
+      c.appendChild(el('<div class="step"><div class="num">2</div><div><b>اختر «إضافة إلى الشاشة الرئيسية» '+plus+'</b><span>ثم اضغط «إضافة» في الأعلى — يظهر التطبيق بأيقونته.</span></div></div>'));
+      var o2 = el('<button class="big alt">فتح بدون تثبيت</button>'); o2.onclick=function(){ location.href=APP; };
+      c.appendChild(o2);
+      return;
+    }
+
+    // Fallback (unknown)
+    c.appendChild(el('<h2 class="t">افتح التطبيق</h2>'));
+    var g = el('<button class="big">فتح التطبيق</button>'); g.onclick=function(){ location.href=APP; }; c.appendChild(g);
+  }
+  render();
+</script>
+</body>
+</html>
