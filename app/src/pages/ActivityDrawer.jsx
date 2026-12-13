@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { useProject, useApp, toast, go } from '../lib/store'
 import { sb, must, translateError, uploadPhoto } from '../lib/supabase'
-import { STATES, UNITS, fmtDate, todayStr, diffDays, num, fmtTime, clamp } from '../lib/util'
+import { STATES, UNITS, fmtDate, todayStr, diffDays, num, fmtTime, clamp, suggestUnit } from '../lib/util'
 import { Drawer, Ring, Badge, Icon, Field, PhotoPicker, Photo, Lightbox, Avatar, Modal } from '../components/ui'
 import { TaskForm } from './Tasks'
 
@@ -159,7 +159,10 @@ function EditAct({ a, members, trades, isSuper, onDone, onCancel }) {
     <form className="card inset form-grid" onSubmit={save}>
       <h4 className="wide">إعدادات البند وطريقة احتساب الإنجاز</h4>
       <Field label="اسم البند" wide><input value={f.name} onChange={set('name')} /></Field>
-      <Field label="طريقة الاحتساب / الوحدة"><select value={f.unit} onChange={set('unit')}>{Object.entries(UNITS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></Field>
+      <Field label="طريقة الاحتساب / الوحدة" hint={(() => { const s = suggestUnit(f.name); return s && s !== f.unit ? '' : 'م³ للخرسانة، م² للطلاء والمحارة، طن للحديد…' })()}>
+        <select value={f.unit} onChange={set('unit')}>{Object.entries(UNITS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select>
+        {(() => { const s = suggestUnit(f.name); return s && s !== f.unit ? <button type="button" className="btn sm ghost sug-btn" onClick={() => setF({ ...f, unit: s })}>الوحدة المقترحة: {UNITS[s]} ✓</button> : null })()}
+      </Field>
       <Field label="الكمية المخططة" hint="اتركها فارغة للمتابعة بالنسبة المئوية"><input type="number" step="any" value={f.planned_qty} onChange={set('planned_qty')} disabled={f.unit === '%'} /></Field>
       <Field label="الوزن النسبي" hint="يؤثر في نسبة إنجاز المشروع (افتراضياً المدة أو القيمة)"><input type="number" step="any" value={f.weight} onChange={set('weight')} /></Field>
       <Field label="التخصص"><select value={f.trade_id} onChange={set('trade_id')}><option value="">—</option>{trades.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}</select></Field>

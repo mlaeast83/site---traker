@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { sb, must, translateError } from '../lib/supabase'
 import { toast } from '../lib/store'
-import { iso } from '../lib/util'
+import { iso, suggestUnit } from '../lib/util'
 import { Icon } from './ui'
 
 const MON = { jan: 0, feb: 1, mar: 2, apr: 3, may: 4, jun: 5, jul: 6, aug: 7, sep: 8, oct: 9, nov: 10, dec: 11 }
@@ -64,7 +64,7 @@ export async function importInto(projectId, items, existing = []) {
     return {
       project_id: projectId, code: x.code, name: x.name, wbs_id: known.find((w) => w.name === x.wbs || w.code === x.wbs)?.id,
       planned_start: x.start, planned_finish: x.finish, baseline_start: prev?.baseline_start || x.start, baseline_finish: prev?.baseline_finish || x.finish,
-      duration: dur, weight: x.weight || dur, unit: unitMap[x.unit] || '%', planned_qty: x.qty, sort: i + 1,
+      duration: dur, weight: x.weight || dur, unit: unitMap[x.unit] || suggestUnit(x.name) || '%', planned_qty: x.qty, sort: i + 1,
     }
   })
   for (let i = 0; i < rows.length; i += 200) must(await sb.from('activities').upsert(rows.slice(i, i + 200), { onConflict: 'project_id,code' }))
