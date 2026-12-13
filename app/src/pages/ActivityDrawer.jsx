@@ -198,3 +198,42 @@ function EntryEdit({ e, byQty, unit, onClose, onDone }) {
     </Modal>
   )
 }
+
+// Quick inline progress recorder — one tap from «مهامي اليوم» or a schedule item.
+export function QuickProgress({ a, onClose, onDone }) {
+  const { pid } = useProject()
+  const { write } = useApp()
+  const byQty = a.planned_qty > 0
+  const [v, setV] = useState('')
+  const [note, setNote] = useState('')
+  const [busy, setBusy] = useState(false)
+  const remaining = byQty ? Math.max(0, Number(a.planned_qty) - Number(a.qty_done)) : null
+  const submit = async () => {
+    const val = Number(v)
+    if (v === '' || isNaN(val)) return toast(byQty ? 'أدخل الكمية المنفذة' : 'أدخل النسبة', 'bad')
+    if (byQty && !(val > 0)) return toast('الكمية يجب أن تكون أكبر من صفر', 'bad')
+    setBusy(true)
+    try {
+      const row = { activity_id: a.id, project_id: pid, entry_date: todayStr(), notes: note || null, ...(byQty ? { qty: val } : { percent: clamp(val, 0, 100) }) }
+      const out = await write('progress_entries', row, { op: 'insert' })
+      toast(out === null ? 'سيُسجَّل عند عودة الاتصال' : 'سُجّل إنجاز اليوم على البند')
+      onDone?.(); onClose()
+    } catch (e) { toast(translateError(e), 'bad') } finally { setBusy(false) }
+  }
+  return (
+    <Modal title={`تسجيل سريع — ${a.code}`} onClose={onClose} footer={<>
+      <button className="btn ghost" onClick={onClose}>إلغاء</button>
+      <button className="btn primary" disabled={busy} onClick={submit}>{busy ? '…' : 'تسجيل'}</button>
+    </>}>
+      <div className="qp">
+        <p className="qp-name"><b>{a.name}</b></p>
+        <p className="muted small">{byQty ? `المنجز ${num(a.qty_done, 1)} / ${num(a.planned_qty)} ${UNITS[a.unit]} — المتبقي ${num(remaining, 1)}` : `${num(a.actual_pct, 0)}% منجز حتى الآن`}</p>
+        <Field label={byQty ? `الكمية المنفذة اليوم (${UNITS[a.unit]})` : 'النسبة التراكمية المنجزة %'}>
+          <input type="number" inputMode="decimal" step="any" min="0" autoFocus value={v} onChange={(e) => setV(e.target.value)} />
+        </Field>
+        <button type="button" className="btn ghost sm" onClick={() => setV(String(byQty ? remaining : 100))}><Icon n="check" s={14} />تمّ البند كاملاً</button>
+        <Field label="ملاحظة (اختياري)"><input value={note} onChange={(e) => setNote(e.target.value)} /></Field>
+      </div>
+    </Modal>
+  )
+}

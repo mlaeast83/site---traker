@@ -567,3 +567,10 @@ main { flex: 1 }
 .sched-sec .arow-h small{display:block;margin-top:2px}
 .sched-sec .arow-in{display:flex;gap:10px;align-items:center}
 .sched-sec .arow-in input{flex:1;min-width:0;color:#000}
+
+/* ---- quick-record button inside activity items ---- */
+.ai-click { all: unset; display: grid; gap: 7px; cursor: pointer; width: 100%; box-sizing: border-box }
+.act-item .ai-quick { justify-self: start; margin-top: 2px }
+.qp { display: grid; gap: 4px }
+.qp-name { font-size: 16px }
+.qp .btn.sm { justify-self: start; margin: 2px 0 6px }

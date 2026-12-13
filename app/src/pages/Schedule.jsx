@@ -4,7 +4,7 @@ import { sb, must, translateError } from '../lib/supabase'
 import { STATES, UNITS, fmtDate, todayStr, addDays, diffDays, rollup, downloadCsv, num } from '../lib/util'
 import { Icon, Badge, Tabs, Empty, DualBar, Modal } from '../components/ui'
 import { Gantt } from '../components/Gantt'
-import { ActivityDrawer } from './ActivityDrawer'
+import { ActivityDrawer, QuickProgress } from './ActivityDrawer'
 import { ImportBox, importInto } from '../components/Importer'
 
 const FILTERS = [
@@ -13,7 +13,8 @@ const FILTERS = [
 
 export function Schedule() {
   const P = useProject()
-  const { acts, wbs, pid, trade, can, project, myMember, reload } = P
+  const { acts, wbs, pid, trade, can, canOnAct, project, myMember, reload } = P
+  const [quick, setQuick] = useState(null)
   const { ref, user } = useApp()
   const { query } = useRoute()
   const [q, setQ] = useState('')
@@ -101,24 +102,28 @@ export function Schedule() {
               <section key={g.key}>
                 <h3 className="grp-h">{g.label}<small>{g.meta}</small></h3>
                 {g.rows.map((a) => (
-                  <button key={a.id} className={'act-item s-' + a.state} onClick={() => go(`#/p/${pid}/schedule?a=${a.id}`)}>
-                    <div className="ai-top"><span className="code">{a.code}</span><Badge tone={STATES[a.state].tone} dot>{STATES[a.state].label}</Badge>{a.pending_entries > 0 && <Badge tone="warn">{a.pending_entries} بانتظار الاعتماد</Badge>}</div>
-                    <b className="ai-name">{a.name}</b>
-                    <DualBar actual={a.actual_pct} planned={a.planned_pct} />
-                    <div className="ai-meta">
-                      <span><b>{a.actual_pct.toFixed(0)}%</b> فعلي / {a.planned_pct.toFixed(0)}% مخطط</span>
-                      {a.planned_qty > 0 && <span>{num(a.qty_done, 1)} / {num(a.planned_qty)} {UNITS[a.unit]}</span>}
-                      <span>{fmtDate(a.planned_start, false)} ← {fmtDate(a.planned_finish, false)}</span>
-                      {a.state !== 'completed' && a.planned_finish >= today && a.planned_start <= today && <span>متبقٍ {diffDays(a.planned_finish, today)} يوم</span>}
-                      <span className="tr" style={{ '--c': trade(a.trade_id)?.color }}>{trade(a.trade_id)?.name}</span>
-                    </div>
-                  </button>
+                  <div key={a.id} className={'act-item s-' + a.state}>
+                    <button className="ai-click" onClick={() => go(`#/p/${pid}/schedule?a=${a.id}`)}>
+                      <div className="ai-top"><span className="code">{a.code}</span><Badge tone={STATES[a.state].tone} dot>{STATES[a.state].label}</Badge>{a.pending_entries > 0 && <Badge tone="warn">{a.pending_entries} بانتظار الاعتماد</Badge>}</div>
+                      <b className="ai-name">{a.name}</b>
+                      <DualBar actual={a.actual_pct} planned={a.planned_pct} />
+                      <div className="ai-meta">
+                        <span><b>{a.actual_pct.toFixed(0)}%</b> فعلي / {a.planned_pct.toFixed(0)}% مخطط</span>
+                        {a.planned_qty > 0 && <span>{num(a.qty_done, 1)} / {num(a.planned_qty)} {UNITS[a.unit]}</span>}
+                        <span>{fmtDate(a.planned_start, false)} ← {fmtDate(a.planned_finish, false)}</span>
+                        {a.state !== 'completed' && a.planned_finish >= today && a.planned_start <= today && <span>متبقٍ {diffDays(a.planned_finish, today)} يوم</span>}
+                        <span className="tr" style={{ '--c': trade(a.trade_id)?.color }}>{trade(a.trade_id)?.name}</span>
+                      </div>
+                    </button>
+                    {a.state !== 'completed' && a.planned_start <= today && canOnAct(a, 'progress.enter') && <button className="btn sm primary ai-quick" onClick={() => setQuick(a)}><Icon n="check" s={14} />تسجيل سريع</button>}
+                  </div>
                 ))}
               </section>
             ))}
           </div>
         )}
       {open && <ActivityDrawer a={open} onClose={close} />}
+      {quick && <QuickProgress a={quick} onClose={() => setQuick(null)} onDone={() => reload?.()} />}
       {importing && <ImportModal onClose={() => setImporting(false)} onDone={() => { setImporting(false); reload() }} />}
     </div>
   )

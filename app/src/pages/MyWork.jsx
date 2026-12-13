@@ -1,14 +1,17 @@
+import { useState } from 'react'
 import { useProject, useApp, go, toast } from '../lib/store'
 import { sb, must, translateError } from '../lib/supabase'
 import { todayStr, addDays, fmtDate, dayName, STATES } from '../lib/util'
 import { Icon, Badge, DualBar, Loading, useAsync, Empty } from '../components/ui'
 import { TaskCard, useTasks } from './Tasks'
+import { QuickProgress } from './ActivityDrawer'
 
 export function MyWork() {
   const P = useProject()
-  const { pid, acts, myMember, person, canOnAct, can, entries } = P
+  const { pid, acts, myMember, person, canOnAct, can, entries, reload } = P
   const { user, profile } = useApp()
   const today = todayStr()
+  const [quick, setQuick] = useState(null)
   const T = useTasks(pid)
   const rep = useAsync(async () => must(await sb.from('daily_reports').select('id,status,report_date').eq('project_id', pid).eq('author_id', user.id).eq('report_date', today).maybeSingle()), [pid])
 
@@ -48,17 +51,21 @@ export function MyWork() {
         {!myActs.length ? <Empty icon="gantt" title="لا بنود جارية في تخصصك الآن" /> : (
           <div className="act-list">
             {myActs.map((a) => (
-              <button key={a.id} className={'act-item s-' + a.state} onClick={() => go(`#/p/${pid}/schedule?a=${a.id}`)}>
-                <div className="ai-top"><span className="code">{a.code}</span><Badge tone={STATES[a.state].tone} dot>{STATES[a.state].label}</Badge>
-                  {a.planned_start > today && <Badge tone="brand">يبدأ {fmtDate(a.planned_start, false)}</Badge>}</div>
-                <b className="ai-name">{a.name}</b>
-                <DualBar actual={a.actual_pct} planned={a.planned_pct} />
-                <div className="ai-meta"><span><b>{a.actual_pct.toFixed(0)}%</b> / {a.planned_pct.toFixed(0)}% مخطط</span><span className="go">سجّل الإنجاز ←</span></div>
-              </button>
+              <div key={a.id} className={'act-item s-' + a.state}>
+                <button className="ai-click" onClick={() => go(`#/p/${pid}/schedule?a=${a.id}`)}>
+                  <div className="ai-top"><span className="code">{a.code}</span><Badge tone={STATES[a.state].tone} dot>{STATES[a.state].label}</Badge>
+                    {a.planned_start > today && <Badge tone="brand">يبدأ {fmtDate(a.planned_start, false)}</Badge>}</div>
+                  <b className="ai-name">{a.name}</b>
+                  <DualBar actual={a.actual_pct} planned={a.planned_pct} />
+                  <div className="ai-meta"><span><b>{a.actual_pct.toFixed(0)}%</b> / {a.planned_pct.toFixed(0)}% مخطط</span><span className="go">التفاصيل ←</span></div>
+                </button>
+                {a.planned_start <= today && canOnAct(a, 'progress.enter') && <button className="btn sm primary ai-quick" onClick={() => setQuick(a)}><Icon n="check" s={14} />تسجيل سريع</button>}
+              </div>
             ))}
           </div>
         )}
       </section>
+      {quick && <QuickProgress a={quick} onClose={() => setQuick(null)} onDone={() => reload?.()} />}
     </div>
   )
 }
