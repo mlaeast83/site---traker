@@ -1,8 +1,9 @@
-import { useState } from 'react'
+import { useState, useEffect } from 'react'
 import { useProject, useApp, useRoute, go, toast } from '../lib/store'
 import { sb, must, translateError, uploadPhoto } from '../lib/supabase'
-import { todayStr, addDays, fmtDate, dayName, fmtTime, WEATHER, parse } from '../lib/util'
+import { todayStr, addDays, fmtDate, dayName, fmtTime, WEATHER, parse, UNITS, num } from '../lib/util'
 import { Icon, Badge, Tabs, Empty, Modal, Field, PhotoPicker, Photo, Lightbox, useAsync, Loading, Avatar } from '../components/ui'
+import { TaskForm } from './Tasks'
 
 const RSTATUS = { draft: ['مسودة', 'muted'], submitted: ['مرفوع', 'brand'], reviewed: ['تمت المراجعة', 'ok'], returned: ['معاد للتعديل', 'warn'] }
 
@@ -81,15 +82,24 @@ function Compliance({ reports, members }) {
 function ReportForm({ existing, onDone }) {
   const { pid, acts } = useProject()
   const { user, ref, write } = useApp()
+  const today = todayStr()
   const [f, setF] = useState(() => existing || {
     report_date: todayStr(), weather: 'مشمس', temperature: '', manpower: [{ trade: ref.trades[2]?.name || '', count: '' }], equipment: [{ name: '', count: '', hours: '' }],
     work_done: '', materials: '', issues: '', safety: '', next_day_plan: '', photos: [],
   })
   const [files, setFiles] = useState([])
   const [busy, setBusy] = useState(false)
+  const [addWork, setAddWork] = useState(false)
   const set = (k, v) => setF((x) => ({ ...x, [k]: v }))
   const rowSet = (k, i, kk, v) => set(k, f[k].map((r, j) => (j === i ? { ...r, [kk]: v } : r)))
   const running = acts.filter((a) => a.actual_pct > 0 && a.actual_pct < 100).slice(0, 12)
+
+  // the engineer's active, assigned schedule items — the backbone of the report
+  const myActs = acts.filter((a) => a.responsible_id === user.id && a.actual_pct < 100 && a.planned_start <= today)
+  const E = useAsync(async () => existing?.id ? must(await sb.from('progress_entries').select('activity_id,qty,percent,status').eq('report_id', existing.id)) : [], [existing?.id])
+  const [prog, setProg] = useState({})
+  useEffect(() => { const m = {}; for (const e of (E.data || [])) m[e.activity_id] = { v: e.qty != null ? String(e.qty) : e.percent != null ? String(e.percent) : '', status: e.status }; setProg(m) }, [E.data])
+  const setP = (aid, v) => setProg((x) => ({ ...x, [aid]: { ...x[aid], v } }))
 
   const save = async (status) => {
     setBusy(true)
@@ -104,16 +114,54 @@ function ReportForm({ existing, onDone }) {
         submitted_at: status === 'submitted' ? new Date().toISOString() : null,
       }
       const out = await write('daily_reports', row, { op: 'upsert', onConflict: 'project_id,report_date,author_id' })
-      if (out) toast(status === 'submitted' ? 'رُفع التقرير اليومي وأُبلغ المراجعون' : 'حُفظت المسودة')
+      const reportId = out?.[0]?.id || existing?.id
+      // record progress of today's schedule items as progress entries on each بند
+      if (reportId) {
+        const seen = new Set(), items = []
+        for (const a of myActs) {
+          seen.add(a.id)
+          const raw = prog[a.id]?.v
+          const val = raw === '' || raw == null ? null : Number(raw)
+          items.push(a.planned_qty > 0 ? { activity_id: a.id, qty: val } : { activity_id: a.id, percent: val })
+        }
+        for (const e of (E.data || [])) if (!seen.has(e.activity_id)) items.push({ activity_id: e.activity_id, qty: null, percent: null })
+        try { await sb.rpc('report_sync_progress', { p_report: reportId, items }) }
+        catch (err) { toast('حُفظ التقرير، لكن تعذّر تسجيل بعض البنود: ' + translateError(err), 'warn') }
+      }
+      if (out) toast(status === 'submitted' ? 'رُفع التقرير وسُجّل تقدّم البنود' : 'حُفظت المسودة')
       onDone()
     } catch (e) { toast(translateError(e), 'bad') } finally { setBusy(false) }
   }
   const men = f.manpower.reduce((s, r) => s + (Number(r.count) || 0), 0)
   return (
+    <>
     <form className="card form-grid report-form" onSubmit={(e) => { e.preventDefault(); save('submitted') }}>
       <Field label="تاريخ التقرير"><input type="date" value={f.report_date} max={todayStr()} onChange={(e) => set('report_date', e.target.value)} /></Field>
       <Field label="الطقس"><select value={f.weather || ''} onChange={(e) => set('weather', e.target.value)}>{WEATHER.map((w) => <option key={w}>{w}</option>)}</select></Field>
       <Field label="الحرارة °م"><input type="number" value={f.temperature ?? ''} onChange={(e) => set('temperature', e.target.value)} /></Field>
+
+      {myActs.length > 0 && (
+        <div className="wide sub-sec sched-sec">
+          <h4>بنود اليوم <small>سجّل ما أُنجز من بنودك المسندة في الجدول — يُحدّث نسب الإنجاز تلقائياً</small></h4>
+          {myActs.map((a) => {
+            const byQty = a.planned_qty > 0
+            const locked = prog[a.id]?.status === 'approved'
+            const remaining = byQty ? Math.max(0, Number(a.planned_qty) - Number(a.qty_done)) : null
+            return (
+              <div className="arow" key={a.id}>
+                <div className="arow-h"><b>{a.code}</b> {a.name} <small className="muted">{byQty ? `${num(a.qty_done, 1)} / ${num(a.planned_qty)} ${UNITS[a.unit]}` : `${num(a.actual_pct, 0)}% حتى الآن`}</small></div>
+                <div className="arow-in">
+                  <input type="number" inputMode="decimal" step="any" min="0" disabled={locked} placeholder={byQty ? `كمية اليوم (${UNITS[a.unit]})` : 'النسبة التراكمية %'} value={prog[a.id]?.v || ''} onChange={(e) => setP(a.id, e.target.value)} />
+                  {!locked && <button type="button" className="btn sm ghost" onClick={() => setP(a.id, String(byQty ? remaining : 100))}><Icon n="check" s={14} />تمّ كاملاً</button>}
+                  {locked && <Badge tone="ok">معتمد</Badge>}
+                </div>
+              </div>
+            )
+          })}
+          <p className="small muted">البند ذو الوحدة يُدخَل بالكمية المنفذة اليوم؛ غيره بالنسبة التراكمية أو «تمّ كاملاً».</p>
+        </div>
+      )}
+      <div className="wide"><button type="button" className="btn ghost sm" onClick={() => setAddWork(true)}><Icon n="plus" s={16} />إضافة عمل مرتبط ببند (لم يُذكر في الجدول)</button></div>
 
       <div className="wide sub-sec">
         <h4>العمالة في الموقع <small>{men} عامل</small></h4>
@@ -141,7 +189,7 @@ function ReportForm({ existing, onDone }) {
         <button type="button" className="btn ghost sm" onClick={() => set('equipment', [...f.equipment, { name: '', count: '', hours: '' }])}><Icon n="plus" s={16} />معدة</button>
       </div>
 
-      <Field label="الأعمال المنفذة اليوم" wide hint={running.length ? 'البنود الجارية: ' + running.map((a) => a.code).join('، ') + ' — سجّل الكميات من صفحة البند' : ''}><textarea rows={4} required value={f.work_done || ''} onChange={(e) => set('work_done', e.target.value)} /></Field>
+      <Field label="تفاصيل إضافية / ملخّص الأعمال" wide hint={running.length ? 'البنود الجارية: ' + running.map((a) => a.code).join('، ') : 'اكتب أي تفاصيل لا تغطّيها بنود اليوم'}><textarea rows={3} value={f.work_done || ''} onChange={(e) => set('work_done', e.target.value)} /></Field>
       <Field label="المواد الواردة إلى الموقع" wide><textarea rows={2} value={f.materials || ''} onChange={(e) => set('materials', e.target.value)} /></Field>
       <Field label="المعوقات والمشاكل" wide><textarea rows={2} value={f.issues || ''} onChange={(e) => set('issues', e.target.value)} /></Field>
       <Field label="السلامة (حوادث / ملاحظات)" wide><textarea rows={2} value={f.safety || ''} onChange={(e) => set('safety', e.target.value)} /></Field>
@@ -149,6 +197,8 @@ function ReportForm({ existing, onDone }) {
       <div className="wide">{f.photos?.length > 0 && <div className="photos">{f.photos.map((p) => <Photo key={p} path={p} />)}</div>}<PhotoPicker files={files} setFiles={setFiles} /></div>
       <div className="wide row-a"><button className="btn primary lg" disabled={busy}>{busy ? '…' : 'رفع التقرير'}</button><button type="button" className="btn ghost" disabled={busy} onClick={() => save('draft')}>حفظ كمسودة</button></div>
     </form>
+    {addWork && <Modal title="إضافة عمل مرتبط ببند" onClose={() => setAddWork(false)} wide><TaskForm preset={{ activity_id: '', assignees: [user.id] }} onDone={() => setAddWork(false)} onCancel={() => setAddWork(false)} /></Modal>}
+    </>
   )
 }
 

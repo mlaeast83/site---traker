@@ -559,3 +559,11 @@ main { flex: 1 }
 .tc-act .sub-note{font-size:12.5px;padding:9px 12px;display:block;border-top:1px solid var(--line)}
 
 .sug-btn{margin-top:6px;color:var(--brand);font-size:12.5px}
+
+/* ---- daily report: schedule items (بنود اليوم) ---- */
+.sched-sec .arow{border:1px solid var(--line);border-radius:12px;padding:12px 14px;margin-bottom:10px;background:#fff}
+.sched-sec .arow-h{font-size:14.5px;margin-bottom:9px}
+.sched-sec .arow-h b{color:var(--brand);font-family:var(--mono,inherit)}
+.sched-sec .arow-h small{display:block;margin-top:2px}
+.sched-sec .arow-in{display:flex;gap:10px;align-items:center}
+.sched-sec .arow-in input{flex:1;min-width:0;color:#000}
