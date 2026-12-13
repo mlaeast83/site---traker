@@ -37,7 +37,7 @@ export function ActivityDrawer({ a, onClose }) {
       <div className="ad-head">
         <Ring value={a.actual_pct} planned={a.planned_pct} size={124} stroke={11} sub={`المخطط ${a.planned_pct.toFixed(0)}%`} />
         <div className="ad-facts">
-          <Badge tone={st.tone} dot>{st.label}</Badge>
+          <div className="ad-badges"><Badge tone={st.tone} dot>{st.label}</Badge>{a.is_critical ? <Badge tone="bad">مسار حرِج</Badge> : (a.total_float > 0 && <Badge tone="brand">سماح {a.total_float} يوم</Badge>)}</div>
           {byQty && <p><b>{num(a.qty_done, 2)}</b> من {num(a.planned_qty, 2)} {UNITS[a.unit]}</p>}
           {a.state !== 'completed' && remainingDays >= 0 && <p className="small">متبقٍ <b>{remainingDays}</b> يوماً على النهاية المخططة{neededRate ? ` — المطلوب ${num(neededRate, 1)} ${UNITS[a.unit]}/يوم` : ''}</p>}
           {a.state !== 'completed' && remainingDays < 0 && <p className="small bad-t">تجاوز موعد الانتهاء بـ {-remainingDays} يوماً</p>}

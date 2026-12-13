@@ -53,7 +53,7 @@ export function MyWork() {
             {myActs.map((a) => (
               <div key={a.id} className={'act-item s-' + a.state}>
                 <button className="ai-click" onClick={() => go(`#/p/${pid}/schedule?a=${a.id}`)}>
-                  <div className="ai-top"><span className="code">{a.code}</span><Badge tone={STATES[a.state].tone} dot>{STATES[a.state].label}</Badge>
+                  <div className="ai-top"><span className="code">{a.code}</span><Badge tone={STATES[a.state].tone} dot>{STATES[a.state].label}</Badge>{a.is_critical && <Badge tone="bad">حرِج</Badge>}
                     {a.planned_start > today && <Badge tone="brand">يبدأ {fmtDate(a.planned_start, false)}</Badge>}</div>
                   <b className="ai-name">{a.name}</b>
                   <DualBar actual={a.actual_pct} planned={a.planned_pct} />

@@ -350,6 +350,7 @@ main { flex: 1 }
 /* activity drawer */
 .ad-head { display: flex; gap: 18px; align-items: center }
 .ad-facts { display: grid; gap: 6px; justify-items: start }
+.ad-badges { display: flex; gap: 6px; flex-wrap: wrap }
 .ad-facts p b { font-size: 18px }
 .dates { width: 100%; border-collapse: collapse; font-size: 14px }
 .dates th, .dates td { color: var(--ink); padding: 7px 8px; border-bottom: 1px solid var(--line); text-align: start; white-space: nowrap }

@@ -104,7 +104,7 @@ export function Schedule() {
                 {g.rows.map((a) => (
                   <div key={a.id} className={'act-item s-' + a.state}>
                     <button className="ai-click" onClick={() => go(`#/p/${pid}/schedule?a=${a.id}`)}>
-                      <div className="ai-top"><span className="code">{a.code}</span><Badge tone={STATES[a.state].tone} dot>{STATES[a.state].label}</Badge>{a.pending_entries > 0 && <Badge tone="warn">{a.pending_entries} بانتظار الاعتماد</Badge>}</div>
+                      <div className="ai-top"><span className="code">{a.code}</span><Badge tone={STATES[a.state].tone} dot>{STATES[a.state].label}</Badge>{a.is_critical && <Badge tone="bad">حرِج</Badge>}{a.pending_entries > 0 && <Badge tone="warn">{a.pending_entries} بانتظار الاعتماد</Badge>}</div>
                       <b className="ai-name">{a.name}</b>
                       <DualBar actual={a.actual_pct} planned={a.planned_pct} />
                       <div className="ai-meta">
@@ -112,6 +112,7 @@ export function Schedule() {
                         {a.planned_qty > 0 && <span>{num(a.qty_done, 1)} / {num(a.planned_qty)} {UNITS[a.unit]}</span>}
                         <span>{fmtDate(a.planned_start, false)} ← {fmtDate(a.planned_finish, false)}</span>
                         {a.state !== 'completed' && a.planned_finish >= today && a.planned_start <= today && <span>متبقٍ {diffDays(a.planned_finish, today)} يوم</span>}
+                        {!a.is_critical && a.total_float > 0 && <span>سماح {a.total_float} يوم</span>}
                         <span className="tr" style={{ '--c': trade(a.trade_id)?.color }}>{trade(a.trade_id)?.name}</span>
                       </div>
                     </button>
