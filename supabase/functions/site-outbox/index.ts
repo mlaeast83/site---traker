@@ -3,6 +3,7 @@
 // Returns ready-to-send emails (one digest per person) and one WhatsApp text for super admins,
 // then marks the included notifications as sent. On Thursdays at 15:00 Tripoli it also adds the weekly report emails.
 // push mode (keyless, used by the hourly timer) is rate-limited to once/120s so a leaked URL cannot be used to hammer the send path.
+// A circuit breaker (stored in app_settings as breaker:zapier) stops pushing to a failing hook and half-opens after a cooldown.
 import { createClient } from "jsr:@supabase/supabase-js@2";
 
 const APP_URL = "https://mlaeast83.github.io/site---traker/";
@@ -11,7 +12,7 @@ const esc = (s: unknown) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "
 const tripoli = () => new Date(new Date().toLocaleString("en-US", { timeZone: "Africa/Tripoli" }));
 const ymd = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 // default channel per alert kind (each person can override in the app: profiles.notify_prefs)
-const WA_DEFAULT = new Set(["overdue", "task_overdue", "report_missing", "revision_pending", "task_blocked"]);
+const WA_DEFAULT = new Set(["overdue", "task_overdue", "report_missing", "revision_pending", "task_blocked", "daily_summary"]);
 const wantEmail = (p: any, kind: string) => (p?.notify_prefs?.email?.[kind] ?? true) !== false;
 const wantWa = (p: any, kind: string, sev: string) => p?.notify_prefs?.whatsapp?.[kind] ?? (WA_DEFAULT.has(kind) || sev === "danger");
 const SEV: Record<string, [string, string]> = { danger: ["#dc2626", "عاجل"], warning: ["#d97706", "تنبيه"], success: ["#15803d", "تم"], info: ["#0f766e", "إشعار"] };
@@ -47,6 +48,9 @@ Deno.serve(async (req) => {
   const admin = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, { auth: { persistSession: false } });
   const db = admin.schema("site");
   const dry = body?.dry_run === true;
+  const logEvent = (level: string, source: string, message: string, detail: Record<string, unknown> = {}) =>
+    db.from("sys_events").insert({ level, source, message, detail }).then(() => {}, () => {});
+  const BKEY = "breaker:zapier";
 
   if (push) {
     const h = tripoli().getHours();
@@ -137,18 +141,45 @@ Deno.serve(async (req) => {
     }
   }
 
-  // 6) push mode: hand everything to the owner's Zapier hook; mark sent only if Zapier accepted it
+  // 6) push mode: hand everything to the owner's Zapier hook; mark sent only if Zapier accepted it.
+  //    A circuit breaker (app_settings breaker:zapier) trips after repeated failures so we stop
+  //    hammering a down hook, and half-opens automatically after a cooldown to retry.
   let pushed = false;
   if (push && !dry) {
     if (!out.length && !whatsapp_text) return json({ ok: true, emails: 0, whatsapp: false });
     const { data: hookRow } = await db.from("app_settings").select("value").eq("key", "zapier_hook_url").maybeSingle();
-    if (!hookRow?.value) return json({ error: "zapier hook not configured" }, 500);
+    if (!hookRow?.value) { await logEvent("error", "outbox", "رابط Zapier غير مُهيّأ", {}); return json({ error: "zapier hook not configured" }, 500); }
+
+    const { data: bRow } = await db.from("app_settings").select("value").eq("key", BKEY).maybeSingle();
+    let br: { state: string; fails: number; open_until: string | null } = { state: "closed", fails: 0, open_until: null };
+    try { if (bRow?.value) br = { ...br, ...JSON.parse(bRow.value) }; } catch { /* ignore */ }
+    const nowMs = Date.now();
+    const FAIL_LIMIT = 3, COOLDOWN_MS = 15 * 60000;
+    // breaker open and still cooling down -> skip the outbound call; items stay pending for a later run
+    if (br.state === "open" && br.open_until && nowMs < Date.parse(br.open_until)) {
+      await logEvent("warn", "outbox", "الإرسال موقوف مؤقتاً (قاطع الدائرة مفتوح)", { open_until: br.open_until, fails: br.fails });
+      return json({ skipped: "circuit-open", open_until: br.open_until });
+    }
+
     const titles = waItems.map((n) => `[${pname(n.project_id)}] ${n.title}`);
     let wa_name = "";
     if (waItems.length) { wa_name = `🔴 ${waItems.length} تنبيه: `; for (const t of titles) { if ((wa_name + t).length > 280) { wa_name += "…"; break; } wa_name += t + " • "; } }
-    const r = await fetch(hookRow.value, { method: "POST", headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ emails_json: JSON.stringify(out), email_count: out.length, wa_name, wa_link: APP_URL }) });
-    if (!r.ok) return json({ error: `zapier hook returned ${r.status}` }, 502);
+    const r: any = await fetch(hookRow.value, { method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ emails_json: JSON.stringify(out), email_count: out.length, wa_name, wa_link: APP_URL }) })
+      .catch((e) => ({ ok: false, status: 0, _err: String(e) }));
+
+    if (!r.ok) {
+      const fails = (br.fails || 0) + 1;
+      const tripped = fails >= FAIL_LIMIT;
+      const open_until = tripped ? new Date(nowMs + COOLDOWN_MS).toISOString() : br.open_until;
+      await db.from("app_settings").upsert({ key: BKEY, value: JSON.stringify({ state: tripped ? "open" : "closed", fails, open_until }) }, { onConflict: "key" });
+      await logEvent("error", "outbox", `فشل الإرسال إلى Zapier (${r.status || r._err || "خطأ"})`, { fails, tripped });
+      return json({ error: `zapier hook returned ${r.status}`, breaker: tripped ? "open" : "closed", fails }, 502);
+    }
+    // success: reset the breaker if it had recorded any failures, log, and trim old events
+    if (br.fails || br.state !== "closed") await db.from("app_settings").upsert({ key: BKEY, value: JSON.stringify({ state: "closed", fails: 0, open_until: null }) }, { onConflict: "key" });
+    await logEvent("info", "outbox", `تم تسليم ${out.length} بريد إلى Zapier`, { emails: out.length, whatsapp: !!whatsapp_text, whatsapp_items: waItems.length });
+    await db.from("sys_events").delete().lt("at", new Date(nowMs - 30 * 86400000).toISOString());
     pushed = true;
   }
 
@@ -163,3 +194,4 @@ Deno.serve(async (req) => {
   if (push) return json({ ok: true, emails: out.length, whatsapp: !!whatsapp_text, whatsapp_items: waItems.length, dry_run: dry });
   return json({ emails: out, email_count: out.length, whatsapp_text, has_whatsapp: !!whatsapp_text, dry_run: dry });
 });
+
