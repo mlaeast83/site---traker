@@ -174,7 +174,7 @@ main { flex: 1 }
 .switch input:checked + i { background: var(--brand) } .switch input:checked + i::after { inset-inline-start: 23px }
 
 /* modal / drawer */
-.overlay { position: fixed; inset: 0; background: rgba(10,25,22,.45); z-index: 100; display: grid; place-items: center; padding: 16px; animation: fade .15s }
+.overlay { position: fixed; inset: 0; height: 100dvh; background: rgba(10,25,22,.45); z-index: 100; display: grid; place-items: center; padding: 16px; animation: fade .15s }
 .overlay.drawer-wrap { place-items: stretch end; padding: 0 }
 @keyframes fade { from { opacity: 0 } }
 .modal { background: var(--panel); color: var(--ink); border-radius: 16px; width: min(620px, 100%); max-height: calc(100dvh - 32px); display: flex; flex-direction: column; box-shadow: 0 20px 60px rgba(0,0,0,.25) }
@@ -183,7 +183,7 @@ main { flex: 1 }
 .modal-body { padding: 18px 20px; overflow-y: auto; flex: 1; min-height: 0; display: grid; gap: 14px }
 .modal footer { display: flex; gap: 8px; justify-content: flex-end; flex-wrap: wrap; padding: 12px 20px; border-top: 1px solid var(--line); background: var(--panel2); border-radius: 0 0 16px 16px }
 .modal footer input { min-height: 42px }
-.drawer { background: var(--panel); color: var(--ink); width: min(640px, 100vw); height: 100%; display: flex; flex-direction: column; box-shadow: 0 0 60px rgba(0,0,0,.25); animation: slide .2s ease }
+.drawer { background: var(--panel); color: var(--ink); width: min(640px, 100vw); height: 100dvh; max-height: 100dvh; display: flex; flex-direction: column; box-shadow: 0 0 60px rgba(0,0,0,.25); animation: slide .2s ease }
 @keyframes slide { from { transform: translateX(-30px); opacity: .5 } }
 .drawer-body { padding: 18px 20px 40px; overflow-y: auto; flex: 1; min-height: 0; display: grid; gap: 14px; align-content: start }
 .lb { place-items: center; cursor: zoom-out } .lb img { max-width: 96vw; max-height: 92vh; border-radius: 10px }

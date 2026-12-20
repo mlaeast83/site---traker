@@ -1,5 +1,5 @@
 // App-shell cache: the app opens instantly and works offline; data writes are queued by the app itself.
-const CACHE = 'site-tracker-v1';
+const CACHE = 'site-tracker-v2';
 self.addEventListener('install', (e) => { self.skipWaiting(); });
 self.addEventListener('activate', (e) => {
   e.waitUntil(caches.keys().then((ks) => Promise.all(ks.filter((k) => k !== CACHE).map((k) => caches.delete(k)))).then(() => self.clients.claim()));
