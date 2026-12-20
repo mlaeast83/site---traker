@@ -59,7 +59,7 @@ export function MyWork() {
                   <DualBar actual={a.actual_pct} planned={a.planned_pct} />
                   <div className="ai-meta"><span><b>{a.actual_pct.toFixed(0)}%</b> / {a.planned_pct.toFixed(0)}% مخطط</span><span className="go">التفاصيل ←</span></div>
                 </button>
-                {a.planned_start <= today && canOnAct(a, 'progress.enter') && <button className="btn sm primary ai-quick" onClick={() => setQuick(a)}><Icon n="check" s={14} />تسجيل سريع</button>}
+                {canOnAct(a, 'progress.enter') && <button className="btn sm primary ai-quick" onClick={() => setQuick(a)}><Icon n="check" s={14} />تسجيل سريع</button>}
               </div>
             ))}
           </div>

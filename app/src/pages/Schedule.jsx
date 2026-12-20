@@ -116,7 +116,7 @@ export function Schedule() {
                         <span className="tr" style={{ '--c': trade(a.trade_id)?.color }}>{trade(a.trade_id)?.name}</span>
                       </div>
                     </button>
-                    {a.state !== 'completed' && a.planned_start <= today && canOnAct(a, 'progress.enter') && <button className="btn sm primary ai-quick" onClick={() => setQuick(a)}><Icon n="check" s={14} />تسجيل سريع</button>}
+                    {a.state !== 'completed' && canOnAct(a, 'progress.enter') && <button className="btn sm primary ai-quick" onClick={() => setQuick(a)}><Icon n="check" s={14} />تسجيل سريع</button>}
                   </div>
                 ))}
               </section>

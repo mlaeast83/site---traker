@@ -95,7 +95,7 @@ function ReportForm({ existing, onDone }) {
   const running = acts.filter((a) => a.actual_pct > 0 && a.actual_pct < 100).slice(0, 12)
 
   // the engineer's active, assigned schedule items — the backbone of the report
-  const myActs = acts.filter((a) => a.responsible_id === user.id && a.actual_pct < 100 && a.planned_start <= today)
+  const myActs = acts.filter((a) => a.responsible_id === user.id && a.actual_pct < 100)
   const E = useAsync(async () => existing?.id ? must(await sb.from('progress_entries').select('activity_id,qty,percent,status').eq('report_id', existing.id)) : [], [existing?.id])
   const [prog, setProg] = useState({})
   useEffect(() => { const m = {}; for (const e of (E.data || [])) m[e.activity_id] = { v: e.qty != null ? String(e.qty) : e.percent != null ? String(e.percent) : '', status: e.status }; setProg(m) }, [E.data])
