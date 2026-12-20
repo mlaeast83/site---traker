@@ -128,7 +128,11 @@ function ReportForm({ existing, onDone }) {
         try { await sb.rpc('report_sync_progress', { p_report: reportId, items }) }
         catch (err) { toast('حُفظ التقرير، لكن تعذّر تسجيل بعض البنود: ' + translateError(err), 'warn') }
       }
-      if (out) toast(status === 'submitted' ? 'رُفع التقرير وسُجّل تقدّم البنود' : 'حُفظت المسودة')
+      if (status === 'submitted' && reportId) {
+        // let the AI read the report's free text and propose progress for review
+        sb.functions.invoke('site-report-ai', { body: { report_id: reportId } }).catch(() => {})
+      }
+      if (out) toast(status === 'submitted' ? 'رُفع التقرير — ويُحلّل نصّه لاقتراح نسب إنجاز للاعتماد' : 'حُفظت المسودة')
       onDone()
     } catch (e) { toast(translateError(e), 'bad') } finally { setBusy(false) }
   }
