@@ -12,7 +12,7 @@ const esc = (s: unknown) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "
 const tripoli = () => new Date(new Date().toLocaleString("en-US", { timeZone: "Africa/Tripoli" }));
 const ymd = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 // default channel per alert kind (each person can override in the app: profiles.notify_prefs)
-const WA_DEFAULT = new Set(["overdue", "task_overdue", "report_missing", "revision_pending", "task_blocked", "daily_summary"]);
+const WA_DEFAULT = new Set(["overdue", "task_overdue", "report_missing", "revision_pending", "task_blocked", "daily_summary", "progress_pending", "report_submitted", "report_late", "verify_late"]);
 const wantEmail = (p: any, kind: string) => (p?.notify_prefs?.email?.[kind] ?? true) !== false;
 const wantWa = (p: any, kind: string, sev: string) => p?.notify_prefs?.whatsapp?.[kind] ?? (WA_DEFAULT.has(kind) || sev === "danger");
 const SEV: Record<string, [string, string]> = { danger: ["#dc2626", "عاجل"], warning: ["#d97706", "تنبيه"], success: ["#15803d", "تم"], info: ["#0f766e", "إشعار"] };
