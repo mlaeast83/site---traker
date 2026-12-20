@@ -575,3 +575,15 @@ main { flex: 1 }
 .qp { display: grid; gap: 4px }
 .qp-name { font-size: 16px }
 .qp .btn.sm { justify-self: start; margin: 2px 0 6px }
+
+/* Approvals inbox */
+.appr-list{display:flex;flex-direction:column;gap:10px}
+.appr-card{display:flex;gap:12px;align-items:center;justify-content:space-between;background:var(--card,#fff);border:1px solid var(--line,#e4e9e6);border-radius:14px;padding:12px 14px}
+.appr-main{display:grid;gap:4px;min-width:0}
+.appr-top{display:flex;gap:8px;align-items:center}
+.appr-name{font-size:14.5px}
+.appr-meta{display:flex;gap:12px;flex-wrap:wrap;color:var(--mut,#64756e);font-size:12.5px;font-weight:600}
+.appr-val{color:var(--teal,#0f766e);font-weight:800}
+.appr-note{margin:2px 0 0;font-size:12.5px;color:var(--mut,#64756e)}
+.appr-actions{display:flex;gap:6px;flex:none}
+@media(max-width:560px){.appr-card{flex-direction:column;align-items:stretch}.appr-actions{justify-content:flex-end}}

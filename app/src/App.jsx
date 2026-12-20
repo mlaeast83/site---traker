@@ -13,6 +13,7 @@ import { Revisions } from './pages/Revisions'
 import { Team } from './pages/Team'
 import { Notifications } from './pages/Notifications'
 import { MyWork } from './pages/MyWork'
+import { Approvals } from './pages/Approvals'
 import { Health } from './pages/Health'
 import { InstallButton } from './components/Install'
 import { wipeLocal } from './lib/util'
@@ -58,6 +59,7 @@ const NAV = [
   ['schedule', 'gantt', 'الجدول والبنود', null],
   ['tasks', 'tasks', 'المهام', null],
   ['reports', 'report', 'التقارير اليومية', null],
+  ['approvals', 'check', 'بانتظار الاعتماد', 'progress.verify'],
   ['weekly', 'week', 'التقرير الأسبوعي', 'dashboard.view'],
   ['revisions', 'rev', 'تعديلات الجدول', null],
   ['team', 'team', 'الفريق والصلاحيات', null],
@@ -97,7 +99,7 @@ function Frame({ page, menu, setMenu, global }) {
     const p = page === 'home' ? home : page
     body = {
       dashboard: <Dashboard />, mywork: <MyWork />, schedule: <Schedule />, tasks: <Tasks />, reports: <Reports />,
-      weekly: <Weekly />, revisions: <Revisions />, team: <Team />, notifications: <Notifications />,
+      weekly: <Weekly />, revisions: <Revisions />, team: <Team />, notifications: <Notifications />, approvals: <Approvals />,
     }[p] || <Dashboard />
   }
   const cur = global ? page : (page === 'home' ? (prj.can?.('dashboard.view') ? 'dashboard' : 'mywork') : page)
