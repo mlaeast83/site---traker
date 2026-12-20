@@ -227,6 +227,14 @@ export function ProjectProvider({ pid, children }) {
   }, [pid, ver])
 
   const reload = useCallback(() => setVer((v) => v + 1), [])
+  // refresh permissions + data whenever the user returns to the app, so role/permission
+  // changes and new approvals show up without a full re-login
+  useEffect(() => {
+    const onVis = () => { if (document.visibilityState === 'visible') setVer((v) => v + 1) }
+    document.addEventListener('visibilitychange', onVis)
+    window.addEventListener('focus', onVis)
+    return () => { document.removeEventListener('visibilitychange', onVis); window.removeEventListener('focus', onVis) }
+  }, [])
   const can = useCallback((perm) => isSuper || state.perms?.has(perm), [state.perms, isSuper])
   const myMember = state.members?.find((m) => m.user_id === user?.id)
   const tradeOk = useCallback((tradeId) => isSuper || !myMember || !myMember.trades?.length || tradeId == null || myMember.trades.includes(tradeId), [isSuper, myMember])
