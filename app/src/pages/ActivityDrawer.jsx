@@ -1,9 +1,9 @@
 import { useState } from 'react'
 import { useProject, useApp, toast, go } from '../lib/store'
 import { sb, must, translateError, uploadPhoto } from '../lib/supabase'
-import { STATES, UNITS, fmtDate, todayStr, diffDays, num, fmtTime, clamp, suggestUnit } from '../lib/util'
+import { STATES, UNITS, TASK_STATUS, fmtDate, todayStr, diffDays, num, fmtTime, clamp, suggestUnit } from '../lib/util'
 import { Drawer, Ring, Badge, Icon, Field, PhotoPicker, Photo, Lightbox, Avatar, Modal } from '../components/ui'
-import { TaskForm } from './Tasks'
+import { TaskForm, useTasks } from './Tasks'
 
 export function ActivityDrawer({ a, onClose }) {
   const P = useProject()
@@ -18,6 +18,17 @@ export function ActivityDrawer({ a, onClose }) {
   const st = STATES[a.state]
   const canEnter = canOnAct(a, 'progress.enter')
   const canVerify = canOnAct(a, 'progress.verify')
+  const myRole = members?.find((m) => m.user_id === user.id)?.role
+  const canAddTask = can('tasks.assign') || ['site_engineer', 'supervisor'].includes(myRole)
+  const T = useTasks(pid)
+  const linkedTasks = (T.data || []).filter((t) => t.activity_id === a.id && !t.is_template)
+  const doTaskProg = async (t, p) => {
+    try {
+      must(await sb.rpc('set_task_progress', { task_id: t.id, p }))
+      toast(p >= 100 ? 'أُنجزت المهمة — أُرسل الإنجاز للاعتماد' : 'أُعيد فتح المهمة')
+      T.reload(); reload()
+    } catch (err) { toast(translateError(err), 'bad') }
+  }
 
   const review = async (e, status) => {
     let note = null
@@ -57,7 +68,7 @@ export function ActivityDrawer({ a, onClose }) {
 
       <div className="ad-actions">
         {canEnter && a.state !== 'completed' && <button className="btn primary" onClick={() => setMode('progress')}><Icon n="ruler" />تسجيل إنجاز / قياس</button>}
-        {can('tasks.assign') && <button className="btn" onClick={() => setMode('task')}><Icon n="tasks" />مهمة لهذا البند</button>}
+        {canAddTask && <button className="btn" onClick={() => setMode('task')}><Icon n="tasks" />إضافة مهمة</button>}
         {can('schedule.manage') && <button className="btn ghost" onClick={() => setMode('edit')}><Icon n="edit" />إعدادات البند</button>}
         {can('schedule.propose') && <button className="btn ghost" onClick={() => go(`#/p/${pid}/revisions?new=1&a=${a.id}`)}><Icon n="rev" />اقتراح تعديل موعد</button>}
       </div>
@@ -65,7 +76,32 @@ export function ActivityDrawer({ a, onClose }) {
 
       {mode === 'progress' && <ProgressForm a={a} onDone={() => { setMode(null); reload() }} onCancel={() => setMode(null)} write={write} />}
       {mode === 'edit' && <EditAct a={a} members={members} trades={ref.trades} isSuper={isSuper} onDone={() => { setMode(null); reload() }} onCancel={() => setMode(null)} />}
-      {mode === 'task' && <div className="card inset"><h4>مهمة مرتبطة بالبند</h4><TaskForm preset={{ activity_id: a.id, title: a.name, trade_id: a.trade_id }} onDone={() => setMode(null)} onCancel={() => setMode(null)} /></div>}
+      {mode === 'task' && <div className="card inset"><h4>مهمة مرتبطة بالبند</h4><TaskForm preset={{ activity_id: a.id, title: a.name, trade_id: a.trade_id }} onDone={() => { setMode(null); T.reload() }} onCancel={() => setMode(null)} /></div>}
+
+      <h4 className="sec-h">مهام البند <small>{linkedTasks.length}</small></h4>
+      {!linkedTasks.length ? <p className="muted small">لا توجد مهام مرتبطة بهذا البند. أضف مهمة ليدخل إنجازها ضمن إنجاز البند.</p> : (
+        <ul className="bnd-tasks">
+          {linkedTasks.map((t) => {
+            const done = t.status === 'done'
+            const late = !done && t.status !== 'cancelled' && t.due_date < today
+            const canDo = can('tasks.assign') || t.created_by === user.id || t.assignees?.includes(user.id)
+            return (
+              <li key={t.id} className={'bt s-' + t.status}>
+                <button className="bt-main" onClick={() => go(`#/p/${pid}/tasks?t=${t.id}`)}>
+                  <Icon n={done ? 'check' : 'tasks'} s={16} />
+                  <span className="bt-title">{t.title}</span>
+                </button>
+                <div className="bt-side">
+                  {!t.is_template && <div className="mbar sm"><span style={{ width: `${t.progress || 0}%` }} /></div>}
+                  <Badge tone={late ? 'bad' : TASK_STATUS[t.status].tone}>{late ? 'متأخرة' : TASK_STATUS[t.status].label}</Badge>
+                  {canDo && !done && <button className="btn sm primary" onClick={() => doTaskProg(t, 100)}><Icon n="check" s={14} />تم الإنجاز</button>}
+                  {canDo && done && <button className="btn sm ghost" onClick={() => doTaskProg(t, 0)}>إعادة فتح</button>}
+                </div>
+              </li>
+            )
+          })}
+        </ul>
+      )}
 
       <h4 className="sec-h">سجل الإنجاز والقياسات <small>{mine.length}</small></h4>
       {!mine.length ? <p className="muted small">لم يُسجَّل أي إنجاز على هذا البند بعد.</p> : (

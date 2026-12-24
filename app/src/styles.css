@@ -599,3 +599,13 @@ main { flex: 1 }
 .dlog-name{color:var(--muted);font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:46vw}
 .dlog-side{display:flex;align-items:center;gap:10px;flex-shrink:0}
 .dlog-val{font-size:16px;font-variant-numeric:tabular-nums}
+
+/* مهام البند داخل الدرج */
+.bnd-tasks{list-style:none;margin:0 0 4px;padding:0;display:flex;flex-direction:column;gap:8px}
+.bt{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;padding:10px 12px;border:1px solid var(--line,#e7e3da);border-radius:12px;background:var(--card,#fff)}
+.bt.s-done{background:var(--soft,#f4f8f4);border-color:#cfe6cf}
+.bt-main{display:flex;align-items:center;gap:8px;min-width:0;flex:1;background:none;border:0;padding:0;cursor:pointer;text-align:start;color:inherit;font:inherit}
+.bt-title{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-weight:600}
+.bt.s-done .bt-title{text-decoration:line-through;color:var(--muted)}
+.bt-side{display:flex;align-items:center;gap:8px;flex-shrink:0}
+.mbar.sm{width:64px}
