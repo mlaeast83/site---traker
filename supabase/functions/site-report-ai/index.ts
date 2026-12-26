@@ -19,6 +19,19 @@ Deno.serve(async (req) => {
     const body = await req.json().catch(() => ({}));
     const reportId = body?.report_id as string | undefined;
 
+    // must be a signed-in user (defence in depth even though the gateway verifies the JWT)
+    const jwt = (req.headers.get("Authorization") || "").replace("Bearer ", "");
+    const { data: who } = await db.auth.getUser(jwt);
+    if (!who?.user) return json({ error: "يجب تسجيل الدخول" }, 401);
+
+    // rate limit: protects the Gemini key from cost abuse (OWASP LLM10 unbounded consumption)
+    const limit = async (bucket: string, max: number, secs: number) =>
+      (await db.schema("site_private").rpc("rate_hit", { p_bucket: bucket, p_max: max, p_window_secs: secs })).data !== false;
+    if (!(await limit("report-ai:global", 40, 60)) || !(await limit(`report-ai:${who.user.id}`, 8, 60))) {
+      await log("warn", "تجاوز حدّ الاستدعاء", { user: who.user.id });
+      return json({ error: "محاولات كثيرة، حاول بعد قليل" }, 429);
+    }
+
     const { data: key } = await db.schema("site_private").from("app_settings").select("value").eq("key", "gemini_api_key").maybeSingle();
     const GEMINI = key?.value;
     if (!GEMINI) { await log("error", "مفتاح Gemini غير مُهيّأ"); return json({ error: "no gemini key" }, 500); }

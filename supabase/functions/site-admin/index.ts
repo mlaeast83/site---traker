@@ -49,6 +49,10 @@ Deno.serve(async (req) => {
     const body = await req.json();
     const action = body.action as string;
 
+    // rate limit per manager: blunts abuse of account create / password reset
+    const okRate = (await admin.schema("site_private").rpc("rate_hit", { p_bucket: `site-admin:${callerId}`, p_max: 20, p_window_secs: 60 })).data !== false;
+    if (!okRate) return json({ error: "محاولات كثيرة، أعد المحاولة بعد قليل" }, 429);
+
     if (action === "create_user") {
       const { email, password, full_name, phone, whatsapp, job_title, project_id, role, trades, daily_report_required } = body;
       if (!(await canManage(project_id))) return json({ error: "ليست لديك صلاحية إدارة الفريق" }, 403);
